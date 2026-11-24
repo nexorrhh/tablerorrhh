@@ -1210,6 +1210,19 @@
   margin-top: 1px;
 }
 
+/* DNI, CUIL, ingreso y cumpleaños de cada persona. */
+.plantel__empleado-datos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--espacio-m);
+  margin-top: 4px;
+  font-size: 0.78rem;
+  color: var(--color-texto);
+  font-variant-numeric: tabular-nums;
+}
+.plantel__dato { white-space: nowrap; }
+.plantel__dato-lbl { color: var(--color-texto-muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.03em; }
+
 .plantel__empleado-meta {
   display: flex;
   align-items: center;
