@@ -86,12 +86,10 @@ export const vacacionesConfig = {
   // Se escriben normalizados: minúsculas, sin tildes.
   puestosExcluidos: ['gerencia'],
 
-  // Agrupación automática, igual que el tablero de Dirección: todo puesto que empiece con
-  // el prefijo va al sector indicado, sin importar de qué área sea (ej. "Responsable de
-  // Calidad", "Responsable de Compras y Tecnología" → Responsables). Tiene prioridad sobre
-  // el mapeo puesto → sector de Configuración; una excepción cargada para una persona puntual
-  // tiene prioridad sobre esto.
-  gruposPorPrefijo: [
-    { prefijo: 'responsable', sector: 'Responsables' },
-  ],
+  // Agrupación automática: todo puesto que empiece con el prefijo va al sector indicado, sin
+  // importar de qué área sea. Ej: { prefijo: 'responsable', sector: 'Responsables' }.
+  // Tiene prioridad sobre el mapeo puesto → sector de Configuración; una excepción cargada
+  // para una persona puntual tiene prioridad sobre esto.
+  // Vacío a propósito: cada "Responsable de…" va al sector de su área (mapeo en Configuración).
+  gruposPorPrefijo: [],
 };

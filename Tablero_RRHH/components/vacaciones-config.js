@@ -58,9 +58,9 @@ export async function renderizarVacacionesConfig(contenedor) {
 
         <section class="vac__panel">
           <div class="vac__panel-cab"><h3>Puestos → sector ${sinSector ? `<span class="vac__chip vac__chip--alerta">${sinSector} sin sector</span>` : ''}</h3></div>
-          <p class="vac__nota">Cada puesto de Tango se asigna a un sector. Se guarda al elegir. Los puestos que empiezan con
-            ${vacacionesConfig.gruposPorPrefijo.map(g => `"${e(g.prefijo)}…" van solos a <strong>${e(g.sector)}</strong>`).join(', ')}
-            (como en el tablero de Dirección). No se planifican: ${vacacionesConfig.puestosExcluidos.map(p => e(p)).join(', ')}.</p>
+          <p class="vac__nota">Cada puesto de Tango se asigna a un sector. Se guarda al elegir.${vacacionesConfig.gruposPorPrefijo.length ? ` Los puestos que empiezan con
+            ${vacacionesConfig.gruposPorPrefijo.map(g => `"${e(g.prefijo)}…" van solos a <strong>${e(g.sector)}</strong>`).join(', ')}.` : ''}
+            No se planifican: ${vacacionesConfig.puestosExcluidos.map(p => e(p)).join(', ')}.</p>
           <div class="vac__mapeo">${puestosOrden.map(([k, p]) => {
             const auto = ctx.grupoAutomatico(k);
             return auto

@@ -222,6 +222,7 @@ const PANTALLAS = {
   'venc-resumen':            { m: () => import('./components/vencimientos-resumen.js'),     f: 'renderizarVencimientosResumen' },
   'venc-institucional-todo': { m: () => import('./components/vencimientos-institucional-todo.js'), f: 'renderizarVencimientosInstitucionalTodo' },
   'venc-pagos':              { m: () => import('./components/vencimientos-pagos.js'),       f: 'renderizarVencimientosPagos' },
+  'venc-administracion':     { m: () => import('./components/vencimientos-administracion.js'), f: 'renderizarVencimientosAdministracion' },
   'arca-proveedores':        { m: () => import('./components/arca-proveedores.js'),         f: 'renderizarArcaProveedores' },
   'arca-importar':           { m: () => import('./components/arca-importar.js'),            f: 'renderizarArcaImportar' },
   'arca-autorizar':          { m: () => import('./components/arca-autorizar.js'),           f: 'renderizarArcaAutorizar' },

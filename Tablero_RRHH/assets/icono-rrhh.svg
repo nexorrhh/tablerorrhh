@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Ícono de la pestaña: equipo de personas (RRHH) sobre el rojo del logo (= color de RRHH en el tablero). -->
+  <rect width="512" height="512" rx="112" fill="#cc2222"/>
+  <g fill="#ffffff" fill-opacity="0.72">
+    <circle cx="130" cy="218" r="46"/>
+    <path d="M52 384a78 98 0 0 1 156 0z"/>
+    <circle cx="382" cy="218" r="46"/>
+    <path d="M304 384a78 98 0 0 1 156 0z"/>
+  </g>
+  <!-- La persona del centro lleva un borde rojo para separarse de las de los costados. -->
+  <g fill="#ffffff" stroke="#cc2222" stroke-width="16">
+    <circle cx="256" cy="188" r="64"/>
+    <path d="M144 408a112 132 0 0 1 224 0z"/>
+  </g>
+</svg>

@@ -2844,6 +2844,10 @@
 .bsq-det__cand[open]:not(.bsq-det__cand--cerrando) > summary::before { transform: rotate(90deg); }
 .bsq-det__cand-nombre { flex: 1; font-size: 0.88rem; font-weight: 600; color: var(--color-texto); min-width: 0; }
 .bsq-det__cand-meta { display: block; font-size: 0.75rem; font-weight: 400; color: var(--color-texto-sec); }
+/* Estado + hace cuánto: el badge arriba y la antigüedad del estado debajo, alineados a la derecha. */
+.bsq-det__cand-estado { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0; }
+.bsq-det__cand-cuando { font-size: 0.72rem; color: var(--color-texto-sec); white-space: nowrap; }
+.bsq-det__cand-cuando--quieto { color: #b45309; font-weight: 600; }
 .bsq-det__cand-cuerpo { padding: 4px 12px 12px; border-top: 1px solid var(--color-borde); display: flex; flex-direction: column; gap: 10px; }
 .bsq-det__cand-cuerpo .bsq-det__datos { padding-top: 8px; }
 .bsq-det__cv { font-size: 0.82rem; font-weight: 600; color: var(--color-primario); }
@@ -5213,6 +5217,64 @@ tbody tr:hover .pind__aus-td { background: var(--color-fondo); }
 .venc-res__tipo--institucional { background: rgba(124,58,237,0.14); color: #7c3aed; }
 .venc-res__tipo--factura      { background: rgba(15,118,110,0.16); color: #2dd4bf; }
 .venc-res__tipo--impuesto     { background: rgba(146,64,14,0.18); color: #d9a441; }
+.venc-res__tipo--prestamo     { background: rgba(190,24,93,0.14); color: #e0559a; }
+
+/* ── Vencimientos → Administración (planilla de Google Sheets) ─────────────── */
+.venc-adm__barra      { display: flex; justify-content: space-between; align-items: center; gap: var(--espacio-s); flex-wrap: wrap; margin-bottom: var(--espacio-m); }
+.venc-adm__acciones   { display: flex; gap: var(--espacio-s); align-items: center; flex-wrap: wrap; }
+.venc-adm__acciones .venc__input { width: auto; }
+.venc-adm__acciones a.venc__btn-sec { text-decoration: none; }
+.venc-adm__kpis       { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--espacio-s); margin-bottom: var(--espacio-s); }
+.venc-adm__kpi        { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--color-borde); border-left-width: 4px; border-radius: 10px; }
+.venc-adm__kpi--rojo    { border-left-color: #dc2626; }
+.venc-adm__kpi--naranja { border-left-color: #ea8a0c; }
+.venc-adm__kpi--azul    { border-left-color: var(--color-primario); }
+.venc-adm__kpi--verde   { border-left-color: #16a34a; }
+.venc-adm__kpi--gris    { border-left-color: var(--color-texto-muted); }
+.venc-adm__kpi-titulo { font-size: 0.75rem; font-weight: 600; color: var(--color-texto-sec); }
+.venc-adm__kpi-monto  { font-size: 1.25rem; color: var(--color-texto); font-variant-numeric: tabular-nums; }
+.venc-adm__kpi-nota   { font-size: 0.75rem; color: var(--color-texto-muted); }
+.venc-adm__aviso      { margin: 0 0 var(--espacio-m); padding: 8px 12px; border-radius: 8px; background: rgba(217,164,65,.12); font-size: 0.82rem; color: var(--color-texto); }
+.venc-adm__tipo       { display: inline-block; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--color-texto-sec); margin-right: 4px; }
+.venc-adm__tabla td, .venc-adm__proy td, .venc-adm__planes td { font-variant-numeric: tabular-nums; }
+.venc-adm__avance     { display: inline-block; width: 70px; height: 6px; border-radius: 3px; background: var(--color-borde); overflow: hidden; vertical-align: middle; margin-right: 6px; }
+.venc-adm__avance span { display: block; height: 100%; background: var(--color-primario); }
+/* En pantallas chicas las tablas de vencimientos esconden las columnas 2 y 3; acá la 3 es el
+   concepto (imprescindible): se muestra siempre y se esconde la forma de pago. */
+@media (max-width: 900px) {
+  .venc__tabla.venc-adm__tabla th:nth-child(3), .venc__tabla.venc-adm__tabla td:nth-child(3) { display: table-cell; }
+  .venc__tabla.venc-adm__tabla th:nth-child(4), .venc__tabla.venc-adm__tabla td:nth-child(4) { display: none; }
+}
+
+/* ── Vencimientos → Importar (IA) ─────────────────────────────────────────── */
+.venc-imp__carga      { border: 1px solid var(--color-borde); border-radius: 10px; padding: var(--espacio-m); margin-bottom: var(--espacio-m); }
+.venc-imp__titulo     { margin: 0 0 4px; font-size: 1rem; color: var(--color-texto); }
+.venc-imp__ejemplos   { margin: 8px 0 12px; padding-left: 18px; font-size: 0.8rem; color: var(--color-texto-sec); }
+.venc-imp__zona       { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 26px 16px; border: 2px dashed var(--color-borde); border-radius: 10px; cursor: pointer; text-align: center; color: var(--color-texto); transition: border-color .15s, background .15s; }
+.venc-imp__zona:hover,
+.venc-imp__zona--activa { border-color: var(--color-primario); background: rgba(26,74,122,.05); }
+.venc-imp__zona:focus-within { outline: 2px solid var(--color-primario); outline-offset: 2px; }
+.venc-imp__file       { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.venc-imp__nombre     { font-size: 0.85rem; font-weight: 600; color: var(--color-primario); }
+.venc-imp__acciones   { display: flex; align-items: flex-end; gap: var(--espacio-s); margin-top: var(--espacio-s); flex-wrap: wrap; }
+.venc-imp__acciones > div { flex: 1 1 220px; max-width: 320px; }
+.venc-imp__lectura    { margin-bottom: var(--espacio-s); }
+.venc-imp__doc p      { margin-top: 4px; }
+.venc-imp__avisos     { margin: 8px 0 0; padding: 8px 12px 8px 26px; border-radius: 8px; background: rgba(217,164,65,.12); font-size: 0.8rem; color: var(--color-texto); }
+.venc-imp__error      { padding: 12px 14px; border-radius: 8px; background: rgba(220,38,38,.1); color: var(--color-texto); font-size: 0.875rem; }
+.venc-imp__tabla td   { vertical-align: top; }
+.venc-imp__tabla .venc__input { padding: 5px 7px; font-size: 0.82rem; min-width: 0; }
+.venc-imp__tabla td:nth-child(3) { min-width: 300px; width: 40%; }
+/* Las tablas de vencimientos esconden columnas en pantallas chicas; acá todas se editan,
+   así que se muestran siempre y la tabla scrollea horizontal dentro de su contenedor. */
+.venc-imp__tabla th, .venc-imp__tabla td,
+.venc__tabla.venc-imp__tabla th:nth-child(n), .venc__tabla.venc-imp__tabla td:nth-child(n) { display: table-cell; }
+.venc-imp__tabla td:nth-child(2) { min-width: 130px; }
+.venc-imp__tabla td:nth-child(4) { min-width: 140px; }
+.venc-imp__monto      { text-align: right; min-width: 110px; }
+.venc-imp__fila--off td { opacity: .55; }
+.venc-imp__pie        { display: flex; justify-content: space-between; align-items: center; gap: var(--espacio-s); flex-wrap: wrap; margin-top: var(--espacio-s); }
+.venc-imp__meses      { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 
 /* ── Calendario de montos (grilla día a día) ─────────────────────────────── */
 .venc-res__calmontos-nav {
@@ -7924,3 +7986,49 @@ html[data-tema="oscuro"] .desem__pendiente-fila:hover { background: rgba(255,255
 .vac-h__sub { display: block; font-size: 0.68rem; font-weight: 400; color: var(--color-texto-muted); }
 .vac-h__vac { display: block; font-size: 0.68rem; color: var(--color-advertencia); }
 .vac-h__total th, .vac-h__total td { font-weight: 700; border-top: 2px solid var(--color-borde); }
+
+/* ── Actualizaciones: pie del menú lateral + ventana con el registro de versiones ───────── */
+.nav-lateral__pie { margin-top: auto; padding: 10px 12px 14px; flex-shrink: 0; }
+.nav-act {
+  width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  padding: 9px 12px; border: 1px solid var(--color-borde); border-radius: 12px;
+  background: transparent; cursor: pointer; text-align: left; font: inherit;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.nav-act:hover { background: var(--color-fondo); border-color: var(--color-primario); }
+.nav-act:focus-visible { outline: 2px solid var(--color-primario); outline-offset: 2px; }
+.nav-act__titulo { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: var(--color-texto); }
+.nav-act__version { font-size: 0.7rem; color: var(--color-texto-sec); font-variant-numeric: tabular-nums; }
+/* Mismo rojo que los avisos de los módulos del menú. */
+.nav-act__aviso { min-width: 18px; height: 18px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; border-radius: 999px; background: #ef4444; color: #fff; }
+
+.sol__modal.act { max-width: 640px; }
+.act__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--espacio-s); }
+.act__versiones { display: flex; flex-direction: column; gap: 8px; }
+.act__version { border: 1px solid var(--color-borde); border-radius: 10px; }
+.act__version > summary {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 10px 14px;
+  cursor: pointer; list-style: none;
+}
+.act__version > summary::-webkit-details-marker { display: none; }
+.act__version > summary:focus-visible { outline: 2px solid var(--color-primario); outline-offset: -2px; border-radius: 10px; }
+.act__num { font-weight: 700; color: var(--color-primario); font-variant-numeric: tabular-nums; }
+.act__tit { flex: 1; min-width: 180px; font-size: 0.88rem; font-weight: 600; color: var(--color-texto); }
+.act__fecha { font-size: 0.75rem; color: var(--color-texto-sec); }
+.act__actual { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; padding: 1px 7px; border-radius: 999px; background: var(--color-primario); color: #fff; }
+.act__cuerpo { padding: 0 14px 12px; border-top: 1px solid var(--color-borde); }
+.act__modulo { margin: 10px 0 4px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--color-texto-sec); }
+.act__lista { margin: 0; padding-left: 18px; font-size: 0.84rem; color: var(--color-texto); display: flex; flex-direction: column; gap: 3px; }
+
+/* Revisión de Actualizaciones (solo administradores). */
+.act__vacio { margin: var(--espacio-s) 0; font-size: 0.85rem; color: var(--color-texto-sec); }
+.act__pie-admin { display: flex; justify-content: flex-end; margin-top: var(--espacio-s); }
+.act__rev-version { border: 1px solid var(--color-borde); border-radius: 10px; padding: 10px 14px; }
+.act__rev-cab { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0; }
+.act__rev-item { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; font-size: 0.84rem; color: var(--color-texto); cursor: pointer; }
+.act__rev-item input { margin-top: 3px; flex-shrink: 0; accent-color: var(--color-primario); }
+.act__rev-item input:not(:checked) + span { color: var(--color-texto-sec); text-decoration: line-through; }
+.act__rev-nuevo { font-size: 0.62rem; font-weight: 700; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; background: #ef4444; color: #fff; text-decoration: none; display: inline-block; }
+.act__msg:not(:empty) { margin-top: var(--espacio-s); font-size: 0.82rem; color: var(--color-texto-sec); }
+/* La primera revisión es larga: los botones quedan fijos abajo para no tener que bajar hasta el final. */
+.sol__modal.act .sol__modal-footer { position: sticky; bottom: calc(-1 * var(--espacio-xl)); margin: var(--espacio-s) calc(-1 * var(--espacio-xl)) calc(-1 * var(--espacio-xl)); padding: var(--espacio-s) var(--espacio-xl) var(--espacio-l); background: var(--color-fondo-tarjeta); border-top: 1px solid var(--color-borde); }

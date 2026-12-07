@@ -20,6 +20,26 @@ function fmtFecha(f) {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(f) ? new Date(f + 'T00:00:00') : new Date(f);
   return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
+// "hoy", "ayer", "hace 5 días", "la semana pasada", "hace 3 semanas", "hace 2 meses".
+// Para que Dirección vea de un vistazo qué tan viva está cada búsqueda.
+function diasDesde(f) {
+  const d = new Date(f); const hoy = new Date();
+  return Math.round((new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+}
+function hace(f) {
+  const n = diasDesde(f);
+  if (n <= 0) return 'hoy';
+  if (n === 1) return 'ayer';
+  if (n < 7) return `hace ${n} días`;
+  if (n < 14) return 'la semana pasada';
+  if (n < 60) return `hace ${Math.floor(n / 7)} semanas`;
+  return `hace ${Math.round(n / 30)} meses`;
+}
+// Cuándo pasó al estado actual (columna estado_desde; si todavía no existe, la última edición).
+const fechaEstado = c => c.estado_desde || c.updated_at || c.created_at;
+const fechaMovimiento = c => c.updated_at || c.created_at;
+// Un candidato en proceso sin novedades en este lapso se marca como "quieto".
+const DIAS_QUIETO = 14;
 function fmtPesos(v) { return '$ ' + Number(v).toLocaleString('es-AR', { maximumFractionDigits: 0 }); }
 function norm(s) { return (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase(); }
 // "Soldador, Armador" → ['soldador', 'armador'] — el formulario guarda varios sectores juntos.
@@ -66,6 +86,11 @@ function entrevista(fecha, resultado, obs) {
 }
 
 function fichaCandidato(c) {
+  const fEst = fechaEstado(c);
+  const quieto = fEst && !ESTADOS_CERRADOS.has(c.estado) && c.estado !== 'contratado' && diasDesde(fechaMovimiento(c)) >= DIAS_QUIETO;
+  const cuando = fEst
+    ? `<span class="bsq-det__cand-cuando${quieto ? ' bsq-det__cand-cuando--quieto' : ''}" title="En este estado desde el ${fmtFecha(fEst)}${c.updated_at ? ' · última actualización ' + fmtFecha(c.updated_at) : ''}">${quieto ? 'sin novedades ' : ''}${hace(fEst)}</span>`
+    : '';
   const nombre = [c.apellido, c.nombre].filter(Boolean).join(', ') || 'Sin nombre';
   const meta = [c.edad ? `${c.edad} años` : '', c.localidad].filter(Boolean).join(' · ');
   const detalle = [
@@ -81,14 +106,15 @@ function fichaCandidato(c) {
     dato('Notas', c.notas ? e(c.notas) : ''),
     dato('Sector de postulación', c.sector ? e(c.sector) : ''),
     dato('Candidato desde', fmtFecha(c.created_at)),
-    dato('Última actualización', c.updated_at ? fmtFecha(c.updated_at) : ''),
+    dato('En este estado desde', fechaEstado(c) ? `${fmtFecha(fechaEstado(c))} (${hace(fechaEstado(c))})` : ''),
+    dato('Última actualización', c.updated_at ? `${fmtFecha(c.updated_at)} (${hace(c.updated_at)})` : ''),
   ].join('');
 
   return `
     <details class="bsq-det__cand">
       <summary>
         <span class="bsq-det__cand-nombre">${e(nombre)}${meta ? `<span class="bsq-det__cand-meta">${e(meta)}</span>` : ''}</span>
-        ${badgeCandidato(c.estado)}
+        <span class="bsq-det__cand-estado">${badgeCandidato(c.estado)}${cuando}</span>
       </summary>
       <div class="bsq-det__cand-cuerpo">
         <dl class="bsq-det__datos">${detalle}</dl>
@@ -97,7 +123,7 @@ function fichaCandidato(c) {
     </details>`;
 }
 
-function resumenSolicitud(s, contratados) {
+function resumenSolicitud(s, contratados, ultimo) {
   const reemplazo = s.reemplazo_nombre ? `${e(s.reemplazo_nombre)}${s.reemplazo_legajo ? ` (#${e(s.reemplazo_legajo)})` : ''}` : '';
   const inicio = s.fecha_aprobacion || s.created_at;
   const dias = inicio ? Math.max(0, Math.floor((Date.now() - new Date(inicio)) / 86400000)) : null;
@@ -109,6 +135,9 @@ function resumenSolicitud(s, contratados) {
       ${dato('Reemplaza a', reemplazo)}
       ${dato('Solicitado por', s.solicitado_por ? `${e(s.solicitado_por)} · ${fmtFecha(s.created_at)}` : '')}
       ${dato('Autorizado por', s.aprobado_por ? `${e(s.aprobado_por)}${s.fecha_aprobacion ? ' · ' + fmtFecha(s.fecha_aprobacion) : ''}` : '')}
+      ${dato('Última novedad', ultimo
+        ? `${hace(fechaMovimiento(ultimo))} · ${e([ultimo.apellido, ultimo.nombre].filter(Boolean).join(', '))}`
+        : 'Sin candidatos todavía')}
       ${dato('Días abierta', dias !== null && s.estado_busqueda !== 'cubierto' ? String(dias) : '')}
       ${dato('Descripción', s.descripcion ? e(s.descripcion) : '')}
       ${dato('Notas de Dirección', s.notas_director ? e(s.notas_director) : '')}
@@ -132,7 +161,7 @@ function contenido(s, candidatos, preseleccionados) {
       ${kpi(preseleccionados, 'Preseleccionados en Revisados')}
     </div>
 
-    ${resumenSolicitud(s, contratados)}
+    ${resumenSolicitud(s, contratados, [...candidatos].sort((a, b) => String(fechaMovimiento(b)).localeCompare(String(fechaMovimiento(a))))[0])}
 
     <h4 class="bsq-det__subtit">Candidatos (${candidatos.length})</h4>
     ${candidatos.length

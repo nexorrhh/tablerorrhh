@@ -18,6 +18,9 @@ export function urlSheets(nombreHoja) {
   return `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(nombreHoja)}`;
 }
 
+// Descarga completa (todas las hojas, con fechas y números tipados) de una planilla pública.
+export const urlSheetsXlsx = sheetId => `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=xlsx`;
+
 export function urlSheetsCSV(gid) {
   // Alternativa si gviz/tq falla
   return `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${gid}`;
@@ -28,6 +31,9 @@ export function urlSheetsCSV(gid) {
 // IMPORTANTE: usar SOLO la anon key (es pública). NUNCA la service_role key acá.
 export const SUPABASE_URL      = 'https://bmueojeeexheprteavay.supabase.co';
 export const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJtdWVvamVlZXhoZXBydGVhdmF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA0MjEyMzQsImV4cCI6MjA5NTk5NzIzNH0.Rh_OGhhnWZwOil1Rp7261QETH9kFgSvylZVJS35e7-o';
+
+// Edge Functions de este mismo proyecto (ej. importar-vencimientos, que usa IA).
+export const urlFuncion = nombre => `${SUPABASE_URL}/functions/v1/${nombre}`;
 
 // ── Nexo RRHH (backend de Permisos) ──────────────────────────────────────────
 // Dos tenants independientes (un proyecto Supabase por razón social), misma Edge

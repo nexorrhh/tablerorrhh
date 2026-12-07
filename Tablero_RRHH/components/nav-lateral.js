@@ -1,5 +1,6 @@
 import { tema }   from '../config/tema.js';
 import { ICONOS } from './iconos.js';
+import { htmlPieActualizaciones, conectarPieActualizaciones } from './actualizaciones.js';
 
 // Renderiza el sidebar con los ítems de módulo clickeables.
 // items  = [PANEL_ITEM, ...navegacion] — pasado desde app.js
@@ -45,7 +46,11 @@ export function renderizarNavLateral(items, modActivoId, alCambiarMod, badges = 
         }).join('')}
       </ul>
     </div>
+
+    <div class="nav-lateral__pie">${htmlPieActualizaciones()}</div>
   `;
+
+  conectarPieActualizaciones(nav);
 
   nav.querySelectorAll('.nav-lateral__item').forEach(btn => {
     btn.addEventListener('click', () => {

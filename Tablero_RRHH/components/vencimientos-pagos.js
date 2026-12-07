@@ -26,8 +26,7 @@ const arcaComp = crearHelpersSupabase('arca_comprobantes');
 
 const TIPOS = [
   { valor: 'factura',  label: 'Factura',  labelConcepto: 'Proveedor',        placeholderConcepto: 'Ej: Proveedor S.A.' },
-  { valor: 'impuesto', label: 'Impuesto', labelConcepto: 'Impuesto / concepto', placeholderConcepto: 'Ej: IVA' },
-];
+  { valor: 'impuesto', label: 'Impuesto', labelConcepto: 'Impuesto / concepto', placeholderConcepto: 'Ej: IVA' },];
 const CONCEPTOS_SUGERIDOS_IMPUESTO = ['IVA', 'Ganancias', 'Ingresos Brutos', 'Cargas sociales / SUSS', 'Monotributo'];
 
 const EMPRESAS = [

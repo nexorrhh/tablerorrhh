@@ -327,6 +327,9 @@ export async function renderizarPostulantesCandidatos(contenedor) {
         notas:                    form.notas.value.trim() || null,
         updated_at:               new Date().toISOString(),
       };
+      // Fecha del cambio de estado (la ve Dirección en el detalle de la búsqueda). Solo si la
+      // columna existe (sql/candidatos_estado_desde.sql): si no, el PATCH fallaría entero.
+      if ('estado_desde' in c && datos.estado !== c.estado) datos.estado_desde = datos.updated_at;
 
       try {
         await sbPatch(`candidatos?id=eq.${id}`, datos);

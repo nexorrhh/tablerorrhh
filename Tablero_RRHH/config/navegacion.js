@@ -109,6 +109,13 @@ export const navegacion = [
         categoria: '', // fuerza neutro: no hereda el azul del módulo (esta tab es mixta)
       },
       {
+        // Vista de la planilla de Google Sheets de Administración (solo lectura).
+        id: 'administracion',
+        titulo: 'Administración',
+        tipo: 'venc-administracion',
+        categoria: 'administracion',
+      },
+      {
         id: 'institucional',
         titulo: 'Institucional',
         tipo: 'venc-institucional-todo',

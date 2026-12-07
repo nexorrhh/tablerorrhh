@@ -1,0 +1,112 @@
+// Registro de versiones del tablero (lo que se ve en "Actualizaciones", abajo del menú).
+//
+// CADA VEZ QUE SE SUBE UN CAMBIO: agregar una versión ARRIBA DE TODO (la primera es la actual).
+//   version: número nuevo (la anterior + 0.1; un cambio grande puede pasar a la siguiente mayor).
+//   fecha:   día en que se publica, 'AAAA-MM-DD'.
+//   cambios: uno por cosa que cambió, contado para quien usa el tablero (qué puede hacer
+//            ahora o qué se arregló), no cómo se programó. modulo = dónde se ve.
+//
+// Las versiones 1.1 a 1.8 se reconstruyeron del historial de publicaciones; lo anterior al
+// 03/11/2026 no tiene detalle y quedó agrupado en la 1.0.
+
+// Única persona que aprueba qué novedades se muestran (nombre tal como figura en Configuración →
+// Usuarios). Los demás, aunque sean administradores, solo ven lo ya aprobado.
+export const aprobadorActualizaciones = 'Angulo, Valentin Eduardo';
+
+export const actualizaciones = [
+  {
+    version: '1.9',
+    fecha: '2026-12-07',
+    titulo: 'Vencimientos de Administración, novedades en búsquedas y registro de versiones',
+    cambios: [
+      { modulo: 'General', texto: 'Nuevo apartado "Actualizaciones" abajo del menú, con el registro de todas las versiones del tablero.' },
+      { modulo: 'General', texto: 'Las novedades se muestran recién cuando Valentín Angulo las aprueba: al entrar se le avisa qué cambió y elige qué ven todos.' },
+      { modulo: 'General', texto: 'Ícono propio de RRHH en la pestaña del navegador y al agregar el tablero a la pantalla del celular.' },
+      { modulo: 'Vencimientos', texto: 'Nueva pestaña "Administración": muestra en vivo la planilla de Google Sheets de Administración (vencido sin pagar, próximos 7 días, pagado en el mes, proyección por mes y avance de los planes de pago de ARCA).' },
+      { modulo: 'Postulantes', texto: 'En el detalle de cada búsqueda: "Última novedad" y, en cada candidato, hace cuánto está en su estado; los que llevan 14 días o más sin cambios se marcan en naranja.' },
+      { modulo: 'Postulantes', texto: 'Se registra la fecha exacta de cada cambio de estado de un candidato.' },
+      { modulo: 'Vacaciones', texto: 'Cobertura: cada responsable pasa al grupo de su área (Ingeniería, Calidad, Mantenimiento, etc.) en lugar de un grupo "Responsables".' },
+    ],
+  },
+  {
+    version: '1.8',
+    fecha: '2026-11-24',
+    titulo: 'Datos personales en el plantel',
+    cambios: [
+      { modulo: 'Plantel', texto: 'El listado muestra DNI, CUIL, fecha de ingreso con antigüedad y cumpleaños con edad.' },
+      { modulo: 'Plantel', texto: 'Búsqueda por legajo, DNI o CUIL, filtro "Cumplen este mes" y descarga a Excel de la lista visible.' },
+    ],
+  },
+  {
+    version: '1.7',
+    fecha: '2026-11-16',
+    titulo: 'Vacaciones: planificación oficial y días por persona',
+    cambios: [
+      { modulo: 'Vacaciones', texto: 'La planificación oficial solo contiene lo aprobado; aprobar un período en un escenario lo pasa a la oficial.' },
+      { modulo: 'Vacaciones', texto: 'Cada persona muestra los días que le corresponden (ley + pendientes de años anteriores), los planificados y los que faltan.' },
+      { modulo: 'Vacaciones', texto: 'Se corrigió el cálculo de antigüedad de la ley de contrato de trabajo.' },
+    ],
+  },
+  {
+    version: '1.6',
+    fecha: '2026-11-13',
+    titulo: 'Compatibilidad con el nuevo Tango',
+    cambios: [
+      { modulo: 'Horas y Presentismo', texto: 'La carga del Excel de Tango acepta el formato nuevo (horas en vez de minutos y columnas renombradas).' },
+    ],
+  },
+  {
+    version: '1.5',
+    fecha: '2026-11-10',
+    titulo: 'Proyección de horas',
+    cambios: [
+      { modulo: 'Horas y Presentismo', texto: 'Proyección de horas con jornada fija (44 h; Ingeniería 45 h), descontando vacaciones.' },
+      { modulo: 'Vacaciones', texto: 'Horas mensuales en el Resumen y ficha mensual con los datos reales.' },
+      { modulo: 'Vacaciones', texto: 'Lo gozado se toma del cruce con Tango; el Gantt permite pasar de un año a otro.' },
+    ],
+  },
+  {
+    version: '1.4',
+    fecha: '2026-11-09',
+    titulo: 'Módulo de Vacaciones y Configuración',
+    cambios: [
+      { modulo: 'Vacaciones', texto: 'Nuevo módulo: planificación con escenarios, saldos y cobertura de puestos.' },
+      { modulo: 'Configuración', texto: 'Usuarios, módulos habilitados por persona, parametrización y pendientes.' },
+      { modulo: 'General', texto: 'Menú lateral compacto: entra completo en pantalla.' },
+    ],
+  },
+  {
+    version: '1.3',
+    fecha: '2026-11-05',
+    titulo: 'Ausentismo y permisos',
+    cambios: [
+      { modulo: 'Horas y Presentismo', texto: 'Tarjetas de ausentismo y permisos con horas y cantidad.' },
+      { modulo: 'Horas y Presentismo', texto: 'Observación del capataz visible en las órdenes de trabajo y carga del capataz por mes.' },
+    ],
+  },
+  {
+    version: '1.2',
+    fecha: '2026-11-04',
+    titulo: 'Mejoras técnicas',
+    cambios: [
+      { modulo: 'General', texto: 'Si una fuente de datos falla se muestra un aviso claro en lugar de quedar en blanco.' },
+      { modulo: 'General', texto: 'Cálculos verificados con pruebas automáticas; cumpleaños navegables.' },
+    ],
+  },
+  {
+    version: '1.1',
+    fecha: '2026-11-03',
+    titulo: 'Horas trabajadas totales',
+    cambios: [
+      { modulo: 'Horas y Presentismo', texto: 'Total de horas con extras, desglose y cumplimiento de horas normales.' },
+    ],
+  },
+  {
+    version: '1.0',
+    fecha: '2026-10-28',
+    titulo: 'Versión base',
+    cambios: [
+      { modulo: 'General', texto: 'Primera versión registrada. Incluye los módulos que existían hasta esa fecha: Panel, Plantel, Permisos y solicitudes, Sábados y feriados, Postulantes y candidatos, Horas y Presentismo, Desempeño, Vencimientos y Autorización de Facturas.' },
+    ],
+  },
+];
