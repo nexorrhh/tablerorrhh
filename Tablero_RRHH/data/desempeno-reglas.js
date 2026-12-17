@@ -1,12 +1,12 @@
 // Reglas puras de Desempeño (F-84): quién corresponde evaluar, cómo se calcula el puntaje y
 // cuándo un año queda cerrado. Sin imports ni acceso a la base ni al navegador A PROPÓSITO:
 // este mismo archivo lo usan el Tablero, el portal de evaluadores y la Edge Function
-// "evaluaciones-avisos" (que lo importa desde la URL publicada en GitHub Pages). Así la
-// fórmula existe una sola vez.
+// "evaluaciones-avisos" (que lleva una copia exacta dentro de su index.ts: Supabase no la deja
+// importar desde afuera).
 //
-// ⚠ Si cambiás algo acá, después de publicar el Tablero hay que volver a desplegar la función
-// evaluaciones-avisos (Supabase → Edge Functions → evaluaciones-avisos → Deploy): Supabase
-// guarda una copia de este archivo al momento del despliegue.
+// ⚠ Si cambiás algo acá, reemplazá la copia en supabase/functions/evaluaciones-avisos/index.ts
+// (entre "INICIO/FIN COPIA DE REGLAS") y volvé a desplegar la función. node tests/correr.mjs avisa
+// si quedaron distintas.
 
 // ── Puestos ─────────────────────────────────────────────────────────────────
 // Clave normalizada para comparar puestos sin distinguir mayúsculas/minúsculas ni espacios —
@@ -111,6 +111,36 @@ export function corresponde(persona, anio, mapaClasif, manualSet = null, puestos
   const cierre  = new Date(`${anio}-12-31T00:00:00`);
   const ingreso = new Date(`${persona.fecha_ingreso}T00:00:00`);
   return (cierre - ingreso) / 86400000 >= 365;
+}
+
+// ── Período de prueba (F-101) ───────────────────────────────────────────────
+export const VENTANA_DIAS = 90;          // PG-6.01: "antes de cumplir los tres meses"
+export const VENTANA_VISIBLE_DIAS = 180; // hasta acá la persona cuenta como "en período de prueba" (todavía no va a la anual)
+// La evaluación de período de prueba la exige ISO: si no se cargó a tiempo, sigue pendiente (vencida)
+// hasta que se cargue, sin importar cuánto tiempo pasó. Solo para quienes ingresaron desde esta
+// fecha: a la gente con años de antigüedad no tiene sentido evaluarle ahora el período de prueba.
+export const PRUEBA_PENDIENTE_DESDE = '2026-01-01';
+
+export function diasDesdeIngreso(persona, hoy) {
+  return Math.floor((hoy - new Date(`${persona.fecha_ingreso}T00:00:00`)) / 86400000);
+}
+
+// ¿Le corresponde la evaluación de período de prueba por ingreso? Ingresó desde
+// PRUEBA_PENDIENTE_DESDE y no es un reingreso (un reingreso ya tiene antigüedad real y va directo
+// a la anual). Sin límite de días: si no se cargó, sigue apareciendo hasta que se cargue (quien
+// la usa descarta a las que ya están cargadas). La usan el portal, el aviso de los lunes y el Tablero.
+export function correspondePrueba(persona, hoy, manualSet = null) {
+  if (!persona.fecha_ingreso || esReingreso(persona, manualSet)) return false;
+  if (persona.fecha_ingreso < PRUEBA_PENDIENTE_DESDE) return false;
+  return diasDesdeIngreso(persona, hoy) >= 0;
+}
+
+// ¿Está todavía en la ventana del período de prueba (primeros 180 días, no reingreso)? Mientras
+// lo está, en el Tablero cuenta como "período de prueba" y no como evaluación anual.
+export function enVentanaPrueba(persona, hoy, manualSet = null) {
+  if (!persona.fecha_ingreso || esReingreso(persona, manualSet)) return false;
+  const dias = diasDesdeIngreso(persona, hoy);
+  return dias >= 0 && dias <= VENTANA_VISIBLE_DIAS;
 }
 
 // ── Cierre del año ──────────────────────────────────────────────────────────

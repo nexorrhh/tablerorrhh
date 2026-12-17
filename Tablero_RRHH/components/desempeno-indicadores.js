@@ -7,7 +7,7 @@
 import { sbTraerTodo, sbTraerTodoCache } from '../data/supabase-rest.js';
 import { htmlError } from './util.js';
 import { obtenerClasificacionPuestos } from '../data/clasificacion-puestos.js';
-import { RESULTADO_LABEL, RESULTADO_COLOR, corresponde, esReingreso, aniosDisponiblesDesempeno, PRIMER_ANIO_CON_DATOS_TANGO } from './desempeno-cargar.js';
+import { RESULTADO_LABEL, RESULTADO_COLOR, corresponde, correspondePrueba, aniosDisponiblesDesempeno, PRIMER_ANIO_CON_DATOS_TANGO } from './desempeno-cargar.js';
 import { diasDesdeIngreso, VENTANA_DIAS, VENTANA_VISIBLE_DIAS } from './desempeno-prueba.js';
 import { generarInformesAnualesPDF, generarInformesPruebaPDF } from './desempeno-informe.js';
 import { obtenerConfigDesempeno, obtenerConfigPorPuesto, resolverConfigPersona } from '../data/desempeno-config.js';
@@ -255,9 +255,9 @@ export async function renderizarDesempenoIndicadores(contenedor) {
     const universo = activosIngreso.filter(p => {
       const clave = `${p.legajo}|${p.empresa}`;
       if (evalPorClave.has(clave)) return true; // ya evaluado: se sigue mostrando aunque sea reingreso
-      if (esReingreso(p, manualSet)) return false; // reingreso sin evaluar: no le corresponde período de prueba
-      const dias = diasDesdeIngreso(p, hoy);
-      return dias >= 0 && dias <= VENTANA_VISIBLE_DIAS;
+      // Sin evaluar: cuenta mientras le corresponda (ingresó desde 2026 y no es reingreso), aunque
+      // ya hayan pasado los 3 meses: sigue pendiente (vencida) hasta que se cargue.
+      return correspondePrueba(p, hoy, manualSet);
     });
     const evaluados = universo.filter(p => evalPorClave.has(`${p.legajo}|${p.empresa}`));
     const pendientes = universo.filter(p => !evalPorClave.has(`${p.legajo}|${p.empresa}`))

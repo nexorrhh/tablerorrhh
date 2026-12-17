@@ -9,6 +9,16 @@ const resultados = casos.map(c => {
   try { c.fn(); return { nombre: c.nombre, ok: true }; }
   catch (e) { return { nombre: c.nombre, ok: false, error: e.message }; }
 });
+// Solo en Node: la Edge Function lleva una copia de las reglas (Supabase no la deja importar);
+// si alguien cambia data/desempeno-reglas.js y no actualiza la copia, la función calcularía distinto.
+{
+  const { readFileSync } = await import('node:fs');
+  const leer = p => readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n').trimEnd();
+  const funcion = leer('../supabase/functions/evaluaciones-avisos/index.ts');
+  const ok = funcion.includes(leer('../data/desempeno-reglas.js'));
+  resultados.push({ nombre: 'La función evaluaciones-avisos tiene la copia actual de desempeno-reglas.js', ok,
+    error: 'Pegar data/desempeno-reglas.js entre "INICIO/FIN COPIA DE REGLAS" en el index.ts de la función y volver a desplegarla.' });
+}
 resultados.forEach(r => console.log(`${r.ok ? 'OK   ' : 'FALLA'} ${r.nombre}${r.ok ? '' : '\n      ' + r.error}`));
 const fallas = resultados.filter(r => !r.ok).length;
 console.log(`\n${resultados.length - fallas}/${resultados.length} casos OK`);

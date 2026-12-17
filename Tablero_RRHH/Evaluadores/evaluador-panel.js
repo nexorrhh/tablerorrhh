@@ -9,7 +9,7 @@ import { obtenerClasificacionPuestos, tipoPuesto } from '../data/clasificacion-p
 import { obtenerAsignacionesDe } from '../data/evaluadores.js';
 import { cerrarSesionEvaluador } from './evaluador-sesion.js';
 import {
-  calcularDesempeno, resultadoDe, corresponde, esReingreso,
+  calcularDesempeno, resultadoDe, corresponde, correspondePrueba,
   aniosDisponiblesDesempeno, NIVELES_F84, RESULTADO_LABEL, RESULTADO_COLOR,
   EMP_LABEL, TIPO_LABEL,
 } from '../components/desempeno-cargar.js';
@@ -117,7 +117,7 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
     const corrAnual = (tipo === 'mensual' || tipo === 'quincenal') && corresponde(p, anio, mapaClasif, manualSet, puestosExcluidos);
     const yaAnual = evaluadosAnualSet.has(clave);
     const dias = diasDesdeIngreso(p, hoy);
-    const corrPrueba = !esReingreso(p, manualSet) && dias >= 0 && dias <= VENTANA_VISIBLE_DIAS;
+    const corrPrueba = correspondePrueba(p, hoy, manualSet);
     const yaPrueba = evaluadosPruebaSet.has(clave);
     return { clave, tipo, corrAnual, yaAnual, corrPrueba, yaPrueba, dias };
   }

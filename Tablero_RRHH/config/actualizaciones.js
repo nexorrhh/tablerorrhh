@@ -15,6 +15,18 @@ export const aprobadorActualizaciones = 'Angulo, Valentin Eduardo';
 
 export const actualizaciones = [
   {
+    version: '1.11',
+    fecha: '2026-12-17',
+    titulo: 'El aviso de evaluaciones también recuerda los períodos de prueba',
+    cambios: [
+      { modulo: 'Desempeño', texto: 'El mail de los lunes ahora también lista a las personas con la evaluación de período de prueba pendiente, con la fecha en que vencen los 3 meses (en rojo si ya venció), además de las anuales.' },
+      { modulo: 'Desempeño', texto: 'Una evaluación de período de prueba que no se cargó a tiempo ya no desaparece a los 180 días: sigue pendiente, marcada como vencida, hasta que se cargue (para quienes ingresaron desde el 01/01/2026), en el portal, en el mail, en Evaluaciones y en Indicadores.' },
+      { modulo: 'Desempeño', texto: 'El mail trae un instructivo paso a paso de cómo completar las evaluaciones en el portal, con los mismos recuadros que se ven en pantalla.' },
+      { modulo: 'Configuración', texto: 'En "Avisos por mail", la vista previa y el envío muestran cuántas evaluaciones pendientes son anuales y cuántas de período de prueba.' },
+      { modulo: 'Desempeño', texto: 'Se arregló que, al elegir una opción en los desplegables de las evaluaciones (portal de evaluadores y Tablero), se abriera además la lista vieja del navegador.' },
+    ],
+  },
+  {
     version: '1.10',
     fecha: '2026-12-17',
     titulo: 'Avisos de evaluaciones de desempeño por mail',

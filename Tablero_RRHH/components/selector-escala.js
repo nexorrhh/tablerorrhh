@@ -103,6 +103,21 @@ function mejorarUnSelect(select) {
   trigger.addEventListener('click', () => { abierto ? cerrar() : abrir(); });
   select.addEventListener('change', renderTrigger);
 
+  // El <select> oculto suele estar dentro de un <label>: un clic en cualquier parte del label
+  // (el título, el botón o una opción de esta lista) el navegador lo pasa al <select>, y Chrome
+  // abre encima la lista nativa vieja. Se cancela ese reenvío: dentro del desplegable no hace
+  // falta (el botón y las opciones ya hacen lo suyo) y en el resto del label se abre este.
+  wrapper.addEventListener('click', e => e.preventDefault());
+  const label = select.closest('label');
+  if (label) {
+    label.addEventListener('click', e => {
+      if (wrapper.contains(e.target) || e.target.closest('input, textarea, button, a, select')) return;
+      e.preventDefault();
+      trigger.focus();
+      abrir();
+    });
+  }
+
   renderTrigger();
   wrapper.appendChild(trigger);
   wrapper.appendChild(lista);

@@ -20,8 +20,14 @@ import { mejorarSelectsEscala } from './selector-escala.js';
 import { generarInformeAnualPDF } from './desempeno-informe.js';
 import { obtenerSeguridadHyS } from '../data/seguridad-hys.js';
 import { campoSeguridadHyS, nivelMasCercano } from './campo-seguridad-hys.js';
-import { calcularDesempeno, resultadoDe, corresponde, esReingreso, PRIMER_ANIO_CON_DATOS_TANGO } from '../data/desempeno-reglas.js';
-export { calcularDesempeno, resultadoDe, corresponde, esReingreso, PRIMER_ANIO_CON_DATOS_TANGO };
+import {
+  calcularDesempeno, resultadoDe, corresponde, esReingreso, PRIMER_ANIO_CON_DATOS_TANGO,
+  VENTANA_DIAS, VENTANA_VISIBLE_DIAS, diasDesdeIngreso, correspondePrueba, enVentanaPrueba,
+} from '../data/desempeno-reglas.js';
+export {
+  calcularDesempeno, resultadoDe, corresponde, esReingreso, PRIMER_ANIO_CON_DATOS_TANGO,
+  VENTANA_DIAS, VENTANA_VISIBLE_DIAS, diasDesdeIngreso, correspondePrueba, enVentanaPrueba,
+};
 
 export const EMP_LABEL  = { CIMOMET: 'Cimomet', COMOING: 'Co.mo.ing' };
 export const TIPO_LABEL = { mensual: 'Mensual', quincenal: 'Quincenal' };
@@ -108,13 +114,8 @@ export const NIVELES_F84 = [
 
 // Ventana de período de prueba (F-101) — compartida acá y en desempeno-prueba.js para poder
 // decidir, desde CUALQUIERA de los dos módulos, si a una persona le corresponde anual o período
-// de prueba (nunca ambos): ver enPeriodoPrueba() más abajo.
-export const VENTANA_DIAS = 90;          // PG-6.01: "antes de cumplir los tres meses"
-export const VENTANA_VISIBLE_DIAS = 180; // se sigue mostrando un tiempo después de vencida, para no perderla de vista
-
-export function diasDesdeIngreso(persona, hoy) {
-  return Math.floor((hoy - new Date(`${persona.fecha_ingreso}T00:00:00`)) / 86400000);
-}
+// de prueba (nunca ambos): ver enPeriodoPrueba() más abajo. (VENTANA_DIAS, VENTANA_VISIBLE_DIAS,
+// diasDesdeIngreso y correspondePrueba viven en data/desempeno-reglas.js.)
 
 // ¿Le corresponde período de prueba (y no anual) en este momento? Recién ingresada (dentro de la
 // ventana visible) y no reingresada — un reingreso ya tiene antigüedad real y pasa directo a
@@ -127,9 +128,7 @@ export function diasDesdeIngreso(persona, hoy) {
 // Mientras esté marcado, gana por sobre la ventana/reingreso.
 export function enPeriodoPrueba(persona, hoy, manualSet = null, forzadosMap = null) {
   if (forzadosMap?.has(`${persona.legajo}|${persona.empresa}`)) return true;
-  if (!persona.fecha_ingreso || esReingreso(persona, manualSet)) return false;
-  const dias = diasDesdeIngreso(persona, hoy);
-  return dias >= 0 && dias <= VENTANA_VISIBLE_DIAS;
+  return enVentanaPrueba(persona, hoy, manualSet);
 }
 
 // Para calcular días-transcurridos/presentismo/puntualidad de un forzado por cambio de función:

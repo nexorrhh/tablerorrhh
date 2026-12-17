@@ -2,6 +2,7 @@
 // evaluaciones-avisos).
 import {
   ultimoDiaHabilDiciembre, anioCompletoEnTango, corresponde, calcularDesempeno, CONFIG_DEFAULT, normPuesto,
+  correspondePrueba, enVentanaPrueba,
 } from '../data/desempeno-reglas.js';
 
 function igual(obtenido, esperado, que) {
@@ -41,6 +42,22 @@ export const casos = [
       igual(corresponde(p({ desc_puesto: 'Sin clasificar' }), 2026, clasif), false, 'puesto sin clasificar');
       igual(corresponde(p({ desc_puesto: 'soldador ' }), 2026, clasif, null, new Set(['SOLDADOR'])), false, 'puesto excluido');
       igual(corresponde(p({ activo: false }), 2026, clasif), false, 'inactivo');
+    },
+  },
+  {
+    nombre: 'Desempeño: período de prueba sin cargar sigue pendiente (ingresos desde 2026, reingresos no)',
+    fn() {
+      const hoy = new Date('2026-12-17T12:00:00');
+      const p = (o) => ({ legajo: 2, empresa: 'COMOING', activo: true, desc_puesto: 'Camion', fecha_ingreso: '2026-11-01', creado_en: '2026-11-01T00:00:00Z', ...o });
+      igual(correspondePrueba(p(), hoy), true, 'ingresó hace 46 días');
+      igual(correspondePrueba(p({ fecha_ingreso: '2026-03-01', creado_en: '2026-06-05T00:00:00Z' }), hoy), true, 'ingresó hace 291 días y nunca se cargó (caso Cerda)');
+      igual(correspondePrueba(p({ fecha_ingreso: '2025-11-01', creado_en: '2025-11-01T00:00:00Z' }), hoy), false, 'ingresó antes de 2026');
+      igual(correspondePrueba(p({ fecha_ingreso: '2026-01-01', creado_en: '2026-01-01T00:00:00Z' }), new Date('2028-05-01T12:00:00')), true, 'años después, si sigue sin cargarse');
+      igual(enVentanaPrueba(p(), hoy), true, 'en ventana a los 46 días');
+      igual(enVentanaPrueba(p({ fecha_ingreso: '2026-03-01', creado_en: '2026-06-05T00:00:00Z' }), hoy), false, 'fuera de la ventana a los 291 días: ya puede ir a la anual');
+      igual(correspondePrueba(p({ fecha_ingreso: '2026-11-01', creado_en: '2025-01-10T00:00:00Z' }), hoy), false, 'reingreso');
+      igual(correspondePrueba(p({ fecha_ingreso: '2026-12-20' }), hoy), false, 'todavía no ingresó');
+      igual(correspondePrueba(p({ fecha_ingreso: null }), hoy), false, 'sin fecha de ingreso');
     },
   },
   {

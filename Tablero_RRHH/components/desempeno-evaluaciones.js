@@ -17,7 +17,7 @@ import { obtenerReingresosManualesSet } from '../data/reingresos-manuales.js';
 import { obtenerPuestosExcluidosDesempeno } from '../data/desempeno-exclusiones.js';
 import { obtenerPruebaForzadaMap } from '../data/prueba-forzada-manual.js';
 import {
-  EMP_LABEL, aniosDisponiblesDesempeno, corresponde, enPeriodoPrueba, diasDesdeIngreso,
+  EMP_LABEL, aniosDisponiblesDesempeno, corresponde, enPeriodoPrueba, correspondePrueba, diasDesdeIngreso,
   VENTANA_DIAS, montarEvaluacionAnual,
 } from './desempeno-cargar.js';
 import { montarEvaluacionPrueba, estadoPlazo } from './desempeno-prueba.js';
@@ -117,9 +117,19 @@ export async function renderizarDesempenoEvaluaciones(contenedor) {
     return 'Todavía no le corresponde evaluación — no llega a los 365 días de antigüedad y ya no está en ventana de período de prueba.';
   }
 
-  function abrirPersona(persona) {
+  // Qué evaluación abrir desde el buscador: período de prueba mientras está en la ventana (o forzado);
+  // después, la anual si ya le corresponde; si no, el período de prueba que quedó sin cargar.
+  function tipoParaAbrir(p, anio) {
+    if (enPeriodoPrueba(p, hoy, manualSet, forzadosMap)) return 'prueba';
+    if (corresponde(p, anio, mapaClasif, manualSet, puestosExcluidos)) return 'anual';
+    if (correspondePrueba(p, hoy, manualSet)) return 'prueba';
+    return null;
+  }
+
+  // `tipo` lo fija la lista desde la que se abre (pendientes de prueba / anuales); el buscador no lo pasa.
+  function abrirPersona(persona, tipo = tipoParaAbrir(persona, +selAnio.value)) {
     formEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (enPeriodoPrueba(persona, hoy, manualSet, forzadosMap)) {
+    if (tipo === 'prueba') {
       montarEvaluacionPrueba(formEl, persona, { manualSet, forzadosMap, hoy, onCambio: refrescarPendientes });
     } else {
       montarEvaluacionAnual(formEl, persona, {
@@ -137,7 +147,7 @@ export async function renderizarDesempenoEvaluaciones(contenedor) {
       return;
     }
     const pendientes = activos
-      .filter(p => enPeriodoPrueba(p, hoy, manualSet, forzadosMap) && !evalSet.has(`${p.legajo}|${p.empresa}`))
+      .filter(p => (forzadosMap.has(`${p.legajo}|${p.empresa}`) || correspondePrueba(p, hoy, manualSet)) && !evalSet.has(`${p.legajo}|${p.empresa}`))
       .map(p => ({ ...p, dias: diasDesdeIngreso(p, hoy) }))
       .sort((a, b) => (VENTANA_DIAS - a.dias) - (VENTANA_DIAS - b.dias)); // más urgente primero
 
@@ -168,7 +178,7 @@ export async function renderizarDesempenoEvaluaciones(contenedor) {
     pendPruebaWrap.querySelectorAll('[data-legajo]').forEach(btn => {
       btn.addEventListener('click', () => {
         const persona = activos.find(p => String(p.legajo) === btn.dataset.legajo && p.empresa === btn.dataset.empresa);
-        if (persona) abrirPersona(persona);
+        if (persona) abrirPersona(persona, 'prueba');
       });
     });
   }
@@ -209,7 +219,7 @@ export async function renderizarDesempenoEvaluaciones(contenedor) {
     pendAnualWrap.querySelectorAll('[data-legajo]').forEach(btn => {
       btn.addEventListener('click', () => {
         const persona = activos.find(p => String(p.legajo) === btn.dataset.legajo && p.empresa === btn.dataset.empresa);
-        if (persona) abrirPersona(persona);
+        if (persona) abrirPersona(persona, 'anual');
       });
     });
   }
@@ -221,14 +231,15 @@ export async function renderizarDesempenoEvaluaciones(contenedor) {
   }
 
   function filaResultado(p, anio) {
-    if (enPeriodoPrueba(p, hoy, manualSet, forzadosMap)) {
+    const tipo = tipoParaAbrir(p, anio);
+    if (tipo === 'prueba') {
       return `
         <button type="button" class="pres-ficha__resultado" data-legajo="${p.legajo}" data-empresa="${eP(p.empresa)}">
           <span class="pres-ficha__resultado-nombre">${eP(p.apellido_y_nombre)} <span class="desem__tag-tipo desem__tag-tipo--prueba">Período de prueba</span></span>
           <span class="pres-ficha__resultado-meta">Legajo #${p.legajo} · ${EMP_LABEL[p.empresa] || p.empresa}</span>
         </button>`;
     }
-    if (corresponde(p, anio, mapaClasif, manualSet, puestosExcluidos)) {
+    if (tipo === 'anual') {
       return `
         <button type="button" class="pres-ficha__resultado" data-legajo="${p.legajo}" data-empresa="${eP(p.empresa)}">
           <span class="pres-ficha__resultado-nombre">${eP(p.apellido_y_nombre)} <span class="desem__tag-tipo desem__tag-tipo--anual">Evaluación anual</span></span>

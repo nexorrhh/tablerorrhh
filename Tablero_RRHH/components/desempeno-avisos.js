@@ -11,6 +11,16 @@ import { cerrarConAnimacion } from './modal-animado.js';
 import { EMP_LABEL } from './desempeno-cargar.js';
 
 const e = s => (s ?? '').toString().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// "3 pendientes (2 anuales, 1 de período de prueba)". Si la función es anterior y no manda el
+// desglose, queda solo el total.
+function desglose(x) {
+  const total = `${x.pendientes} pendiente${x.pendientes === 1 ? '' : 's'}`;
+  if (x.anual == null || x.periodoPrueba == null) return total;
+  const partes = [];
+  if (x.anual) partes.push(`${x.anual} anual${x.anual === 1 ? '' : 'es'}`);
+  if (x.periodoPrueba) partes.push(`${x.periodoPrueba} de período de prueba`);
+  return `${total} (${partes.join(', ')})`;
+}
 const fmtFecha = iso => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—');
 const fmtFechaHora = iso => (iso ? new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
 const MODOS = [
@@ -37,8 +47,8 @@ export async function renderizarAvisosDesempeno(el, { evaluadores }) {
   el.innerHTML = `
     <div class="davi">
       <h3 class="pind__sec-tit" style="margin-bottom:4px">Avisos por mail</h3>
-      <p class="pres__subtitulo">Cada lunes, a cada evaluador con evaluaciones pendientes le llega un mail con la lista de
-        personas y su link personal, que entra directo al portal (sin nombre ni DNI). Lo manda este Tablero, no Nexo.</p>
+      <p class="pres__subtitulo">Cada lunes, a cada evaluador con evaluaciones pendientes (anuales y de período de prueba)
+        le llega un mail con la lista de personas y su link personal, que entra directo al portal (sin nombre ni DNI). Lo manda este Tablero, no Nexo.</p>
 
       <div class="davi__grid">
         <fieldset class="davi__campo">
@@ -152,7 +162,7 @@ export async function renderizarAvisosDesempeno(el, { evaluadores }) {
     try {
       const r = await llamarFuncionAvisos('enviar', { evaluador_id: ev.id });
       resultado.innerHTML = [
-        ...r.enviados.map(x => `<p class="davi__msg--ok">✓ Enviado a ${e(x.evaluador)} (${e(x.email)}) · ${x.pendientes} pendiente${x.pendientes === 1 ? '' : 's'}${x.copia?.length ? ` · copia a ${e(x.copia.join(', '))}` : ''}</p>`),
+        ...r.enviados.map(x => `<p class="davi__msg--ok">✓ Enviado a ${e(x.evaluador)} (${e(x.email)}) · ${desglose(x)}${x.copia?.length ? ` · copia a ${e(x.copia.join(', '))}` : ''}</p>`),
         ...r.omitidos.map(x => `<p class="davi__msg--error">${x.evaluador ? `${e(x.evaluador)}: ` : ''}${e(x.motivo)}</p>`),
       ].join('') || '<p>No había nada para mandar.</p>';
       cargarLog();
@@ -220,7 +230,7 @@ function abrirVistaPrevia(vp) {
       <div class="bsq-det__head">
         <div>
           <h3 class="sol__modal-titulo" id="davi-vp-tit">${e(vp.asunto)}</h3>
-          <p class="sol__modal-desc">Para: ${e(vp.evaluador)} (${e(vp.email || 'sin email')})${vp.copia?.length ? ` · Copia: ${e(vp.copia.join(', '))}` : ''}</p>
+          <p class="sol__modal-desc">Para: ${e(vp.evaluador)} (${e(vp.email || 'sin email')})${vp.copia?.length ? ` · Copia: ${e(vp.copia.join(', '))}` : ''}${vp.pendientes ? ` · ${desglose(vp)}` : ''}</p>
         </div>
         <button type="button" class="bsq-det__cerrar" aria-label="Cerrar" data-cerrar>✕</button>
       </div>
