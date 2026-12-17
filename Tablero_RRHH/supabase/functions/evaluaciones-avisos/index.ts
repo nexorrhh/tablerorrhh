@@ -16,7 +16,7 @@
 //   SMTP_USER                 casilla que envía (la misma de los avisos de Nexo, notificaciones@…)
 //   SMTP_PASSWORD             contraseña de esa casilla
 //   EVALUACIONES_LINK_SECRET  una frase larga y secreta inventada (firma los links personales)
-//   PORTAL_EVALUADORES_URL    opcional; por defecto https://nexorrhh.github.io/tablerorrhh/Evaluadores/
+//   PORTAL_EVALUADORES_URL    opcional; por defecto https://nexorrhh.github.io/tablerorrhh/Tablero_RRHH/Evaluadores/
 //   SMTP_HOST / SMTP_PORT     opcionales; por defecto smtp.hostinger.com / 465
 // SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los pone Supabase solo.
 //
@@ -33,7 +33,7 @@ import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts"
 import {
   normPuesto, corresponde, calcularDesempeno, resolverConfigPersona, anioCompletoEnTango,
   ultimoDiaHabilDiciembre, resumirHyS, CONFIG_DEFAULT, PRIMER_ANIO_CON_DATOS_TANGO,
-} from "https://nexorrhh.github.io/tablerorrhh/data/desempeno-reglas.js"
+} from "https://nexorrhh.github.io/tablerorrhh/Tablero_RRHH/data/desempeno-reglas.js"
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -50,7 +50,7 @@ const SMTP_PASSWORD = Deno.env.get("SMTP_PASSWORD") || ""
 const SMTP_HOST = Deno.env.get("SMTP_HOST") || "smtp.hostinger.com"
 const SMTP_PORT = Number(Deno.env.get("SMTP_PORT") || 465)
 const LINK_SECRET = Deno.env.get("EVALUACIONES_LINK_SECRET") || ""
-const PORTAL_URL = Deno.env.get("PORTAL_EVALUADORES_URL") || "https://nexorrhh.github.io/tablerorrhh/Evaluadores/"
+const PORTAL_URL = Deno.env.get("PORTAL_EVALUADORES_URL") || "https://nexorrhh.github.io/tablerorrhh/Tablero_RRHH/Evaluadores/"
 const LINK_VIGENCIA_MS = 30 * 24 * 60 * 60 * 1000
 // Un mismo evaluador no recibe dos avisos en menos de esto (salvo pruebas manuales en modo prueba).
 const ENTRE_AVISOS_MS = 20 * 60 * 60 * 1000
