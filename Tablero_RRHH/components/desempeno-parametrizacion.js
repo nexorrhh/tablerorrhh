@@ -37,6 +37,7 @@ import { obtenerPuestosExcluidosDesempeno, excluirPuestoDesempeno, incluirPuesto
 import { obtenerPruebaForzadaManual, marcarPruebaForzada, quitarPruebaForzada } from '../data/prueba-forzada-manual.js';
 import { obtenerClasificacionPuestos, tipoPuesto, normPuesto } from '../data/clasificacion-puestos.js';
 import { EMP_LABEL, TIPO_LABEL } from './desempeno-cargar.js';
+import { renderizarAvisosDesempeno } from './desempeno-avisos.js';
 
 function eP(s) { return (s || '').toString().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function normTxt(s) { return (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
@@ -553,7 +554,7 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
         evaluar (no personas puntuales) — así, cuando alguien entra o sale de un puesto ya
         asignado, no hace falta re-tocar nada acá. Los evaluadores no entran a este Tablero —
         cargan sus evaluaciones (anual y período de prueba) desde un portal aparte, con su nombre
-        y DNI. Lo que carguen aparece automáticamente en "Indicadores", igual que si lo hubiera
+        y DNI o con el link personal que les llega por mail. Lo que carguen aparece automáticamente en "Indicadores", igual que si lo hubiera
         cargado RRHH.
       </p>
       <div class="pres__personas-wrap" style="background:var(--color-fondo);border:1px solid var(--color-borde);border-radius:var(--radio-s);padding:var(--espacio-m);margin-bottom:var(--espacio-l)">
@@ -563,6 +564,8 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
           <button type="button" class="pind__dep-toggle" id="evd-copiar">Copiar link</button>
         </div>
       </div>
+
+      <div id="evd-avisos" class="pres__personas-wrap" style="background:var(--color-fondo);border:1px solid var(--color-borde);border-radius:var(--radio-s);padding:var(--espacio-m);margin-bottom:var(--espacio-l)"></div>
 
       <div id="evd-sin-asignar" style="margin-bottom:var(--espacio-l)"></div>
 
@@ -580,6 +583,8 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
 
       <div id="evd-lista"></div>
     `;
+
+    renderizarAvisosDesempeno(el.querySelector('#evd-avisos'), { evaluadores });
 
     const linkCode = el.querySelector('#evd-link');
     el.querySelector('#evd-copiar').addEventListener('click', async () => {

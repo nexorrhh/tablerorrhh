@@ -8032,3 +8032,36 @@ html[data-tema="oscuro"] .desem__pendiente-fila:hover { background: rgba(255,255
 .act__msg:not(:empty) { margin-top: var(--espacio-s); font-size: 0.82rem; color: var(--color-texto-sec); }
 /* La primera revisión es larga: los botones quedan fijos abajo para no tener que bajar hasta el final. */
 .sol__modal.act .sol__modal-footer { position: sticky; bottom: calc(-1 * var(--espacio-xl)); margin: var(--espacio-s) calc(-1 * var(--espacio-xl)) calc(-1 * var(--espacio-xl)); padding: var(--espacio-s) var(--espacio-xl) var(--espacio-l); background: var(--color-fondo-tarjeta); border-top: 1px solid var(--color-borde); }
+
+/* ── Desempeño → Evaluadores → Avisos por mail (components/desempeno-avisos.js) ── */
+.davi { display: flex; flex-direction: column; gap: var(--espacio-s); }
+.davi__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--espacio-m); }
+.davi__campo { display: flex; flex-direction: column; gap: 6px; border: none; padding: 0; margin: 0; min-width: 0; }
+.davi__campo legend, .davi__etq { font-size: 0.8rem; font-weight: 600; color: var(--color-texto-sec); margin-bottom: 4px; }
+.davi__radio, .davi__check { display: flex; gap: 8px; align-items: flex-start; font-size: 0.85rem; color: var(--color-texto); cursor: pointer; }
+.davi__radio input, .davi__check input { margin-top: 3px; accent-color: var(--color-primario); }
+.davi__checks { display: flex; flex-direction: column; gap: 4px; max-height: 190px; overflow-y: auto; padding-right: 4px; }
+.davi__sin-mail { color: var(--color-texto-muted); font-size: 0.78rem; }
+.davi__input {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--color-borde); border-radius: var(--radio-s);
+  background: var(--color-fondo-tarjeta); color: var(--color-texto); font: inherit; font-size: 0.875rem;
+}
+.davi__input--auto { width: auto; max-width: 100%; }
+.davi__input:focus-visible, .davi__radio input:focus-visible, .davi__check input:focus-visible { outline: 2px solid var(--color-primario); outline-offset: 1px; }
+.davi__fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.davi__bloque { border-top: 1px solid var(--color-borde); padding-top: var(--espacio-s); margin-top: var(--espacio-s); }
+.davi__tit { font-size: 0.9rem; font-weight: 700; margin: 0 0 6px; }
+.davi__msg { font-size: 0.82rem; color: var(--color-texto-sec); }
+.davi__msg--ok { color: var(--color-exito); font-weight: 600; }
+.davi__msg--error { color: var(--color-error); font-weight: 600; }
+.davi__resultado { font-size: 0.85rem; margin-top: 6px; display: flex; flex-direction: column; gap: 2px; }
+.davi__resultado p { margin: 0; }
+.davi__aviso { font-size: 0.85rem; color: var(--color-advertencia); font-weight: 600; margin: 0; }
+.davi__cierres { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; }
+.davi__btn-chico { padding: 4px 10px; font-size: 0.78rem; margin-left: 6px; }
+.davi__tabla { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.davi__tabla th { text-align: left; font-weight: 600; color: var(--color-texto-sec); border-bottom: 1px solid var(--color-borde); padding: 6px 8px; }
+.davi__tabla td { border-bottom: 1px solid var(--color-borde); padding: 6px 8px; vertical-align: top; }
+.davi__sub { color: var(--color-texto-muted); font-size: 0.75rem; }
+.sol__modal.davi-vp { max-width: 680px; }
+.davi-vp__marco { width: 100%; height: min(70vh, 640px); border: 1px solid var(--color-borde); border-radius: var(--radio-s); background: #fff; }

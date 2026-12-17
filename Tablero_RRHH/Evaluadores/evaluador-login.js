@@ -13,7 +13,8 @@ function iniciales(nombre) {
   return nombre.trim().split(/\s+/).slice(0, 2).map(p => (p[0] ?? '').toUpperCase()).join('');
 }
 
-export function mostrarLoginEvaluador(contenedor) {
+// `aviso`: mensaje a mostrar arriba (ej. el link personal del mail venció).
+export function mostrarLoginEvaluador(contenedor, aviso = '') {
   return new Promise(async (resolve) => {
     contenedor.innerHTML = '<p class="ev-cargando">Cargando…</p>';
 
@@ -40,6 +41,7 @@ export function mostrarLoginEvaluador(contenedor) {
       contenedor.innerHTML = `
         <div class="ev-card">
           <h1 class="ev-marca">Evaluaciones de desempeño</h1>
+          ${aviso ? `<p class="ev-error">${e(aviso)}</p>` : ''}
           <p class="ev-sub">¿Quién sos?</p>
           <div class="ev-perfiles">
             ${evaluadores.map(ev => `

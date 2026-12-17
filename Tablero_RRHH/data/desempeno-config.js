@@ -4,7 +4,7 @@
 // se pudiera configurar — se usan como red de seguridad si la tabla todavía no existe o la
 // consulta falla, para que nada se rompa ni cambie de golpe.
 import { sbGet, sbUpsert, sbDelete } from './supabase-rest.js';
-import { normPuesto } from './clasificacion-puestos.js';
+import { CONFIG_DEFAULT, resolverConfigPersona, normPuesto } from './desempeno-reglas.js';
 
 // Nombre genérico del aspecto "reprocesos" cuando el puesto no le puso uno propio (ver
 // reprocesos_label en iso_desempeno_config / iso_desempeno_config_puesto y Personalizar por
@@ -12,19 +12,9 @@ import { normPuesto } from './clasificacion-puestos.js';
 // administrativos, donde conviene un nombre puntual (ej. "Calidad de registración contable").
 export const REPROCESOS_LABEL_DEFAULT = 'Evaluación específica';
 
-// Mensuales y quincenales evalúan los mismos aspectos con el mismo puntaje por default — la
-// distinción ya no es por tipo de personal, sino por puesto (ver Personalizar por puesto): un
-// puesto donde EPP o Reprocesos no aplican (ej. Administración) se personaliza ahí, no acá.
-const CONFIG_DEFAULT_COMPARTIDO = {
-  ausentismo_max: 10, ausentismo_dias_cero: 5,
-  tardanzas_max: 5, tardanzas_cant_cero: 12.5,
-  epp_max: 15, reprocesos_max: 10,
-  evaluacion_max: 50,
-};
-export const CONFIG_DEFAULT = {
-  mensual: { ...CONFIG_DEFAULT_COMPARTIDO },
-  quincenal: { ...CONFIG_DEFAULT_COMPARTIDO },
-};
+// CONFIG_DEFAULT (mismo puntaje por default para mensuales y quincenales) y
+// resolverConfigPersona viven en data/desempeno-reglas.js.
+export { CONFIG_DEFAULT, resolverConfigPersona };
 
 // Devuelve { mensual: {...}, quincenal: {...} } — siempre las dos claves, completando con el
 // default lo que falte en la base (fila no creada todavía, columna null, etc.).
@@ -70,11 +60,4 @@ export async function guardarConfigPuesto(descPuesto, valores) {
 
 export async function borrarConfigPuesto(descPuesto) {
   await sbDelete(`iso_desempeno_config_puesto?desc_puesto=eq.${encodeURIComponent(descPuesto)}`);
-}
-
-// Única función que hace falta llamar para saber qué puntaje aplicarle a una persona: el de su
-// puesto si RRHH lo personalizó, si no el de su tipo (mensual/quincenal), si no el default fijo.
-export function resolverConfigPersona(persona, tipo, configGlobal, configPorPuesto) {
-  const porPuesto = configPorPuesto?.get(normPuesto(persona?.desc_puesto));
-  return porPuesto || configGlobal?.[tipo] || CONFIG_DEFAULT[tipo];
 }

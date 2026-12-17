@@ -22,6 +22,8 @@ import { obtenerReingresosManualesSet } from '../data/reingresos-manuales.js';
 import { obtenerPuestosExcluidosDesempeno } from '../data/desempeno-exclusiones.js';
 import { obtenerSeguridadHyS } from '../data/seguridad-hys.js';
 import { campoSeguridadHyS } from '../components/campo-seguridad-hys.js';
+import { labelNivel } from '../components/desempeno-cargar.js';
+import { anioEnEvaluacion, empresasCerradas } from '../data/desempeno-avisos.js';
 
 const HDR = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` };
 const HDR_JSON = { ...HDR, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' };
@@ -67,7 +69,13 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
   const asignadosSet = new Set(asignaciones.map(a => `${a.legajo}|${a.empresa}`));
   const misPersonas = empleados.filter(p => p.activo && asignadosSet.has(`${p.legajo}|${p.empresa}`));
   const hoy = new Date();
-  const anio = aniosDisponiblesDesempeno()[0];
+  // El año lo fija RRHH (Parametrización → Evaluadores → Avisos por mail): así el 1 de enero el
+  // portal no salta al año nuevo mientras quedan evaluaciones del anterior por completar.
+  const anio = await anioEnEvaluacion(aniosDisponiblesDesempeno()[0]);
+  // Empresas cuyo año ya cerró (Tango con diciembre completo): ahí las evaluaciones guardadas
+  // ya tienen los números definitivos y no se editan más desde el portal.
+  let cerradas = new Set();
+  try { cerradas = await empresasCerradas(anio); } catch { /* sin dato: se trata como abierto */ }
 
   let evaluadosAnualSet = new Set(), evaluadosPruebaSet = new Set();
   try {
@@ -123,7 +131,7 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
           const est = estadoDe(p);
           if (!est.corrAnual && !est.corrPrueba) return filaPersona(p, est, '<span class="ev-chip ev-chip--ok">Sin evaluación pendiente</span>');
           const chips = [];
-          if (est.corrAnual) chips.push(`<button type="button" class="ev-chip ${est.yaAnual ? 'ev-chip--ok' : 'ev-chip--pend'}" data-anual="${est.clave}">${est.yaAnual ? '✓ Anual cargada' : 'Anual pendiente'}</button>`);
+          if (est.corrAnual) chips.push(`<button type="button" class="ev-chip ${est.yaAnual ? 'ev-chip--ok' : 'ev-chip--pend'}" data-anual="${est.clave}">${est.yaAnual ? (cerradas.has(p.empresa) ? '✓ Anual cerrada' : '✓ Anual cargada') : `Anual ${anio} pendiente`}</button>`);
           if (est.corrPrueba) chips.push(`<button type="button" class="ev-chip ${est.yaPrueba ? 'ev-chip--ok' : 'ev-chip--pend'}" data-prueba="${est.clave}">${est.yaPrueba ? '✓ Período de prueba cargado' : 'Período de prueba pendiente'}</button>`);
           return filaPersona(p, est, chips.join(''));
         }).join('')}
@@ -169,6 +177,9 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
       return;
     }
 
+    const cerrada = cerradas.has(p.empresa);
+    if (cerrada && previa) { renderAnualCerrada(p, tipo, cfg, previa); return; }
+
     contenido.innerHTML = `
       <button type="button" class="ev-btn-sec" id="ev-volver">← Volver a mi lista</button>
       <div class="ev-form-card">
@@ -176,9 +187,12 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
         <p class="ev-form-sub">Evaluación anual ${anio} · ${TIPO_LABEL[tipo] || tipo} · Legajo #${p.legajo}</p>
 
         <div class="ev-kpis">
-          <div class="ev-kpi"><span class="ev-kpi-num">${ausentismo_dias}</span><span class="ev-kpi-lbl">Días de ausentismo</span></div>
-          <div class="ev-kpi"><span class="ev-kpi-num">${tardanzas_cant}</span><span class="ev-kpi-lbl">Llegadas tarde / salidas ant.</span></div>
+          <div class="ev-kpi"><span class="ev-kpi-num">${ausentismo_dias}</span><span class="ev-kpi-lbl">Días de ausentismo${cerrada ? '' : ' (hasta hoy)'}</span></div>
+          <div class="ev-kpi"><span class="ev-kpi-num">${tardanzas_cant}</span><span class="ev-kpi-lbl">Llegadas tarde / salidas ant.${cerrada ? '' : ' (hasta hoy)'}</span></div>
         </div>
+        ${cerrada ? '' : `<p class="ev-nota">Las faltas y llegadas tarde se actualizan solas con lo que registra Tango. Quedan definitivas
+          cuando se cargue diciembre completo: ahí la evaluación se cierra con los números finales. Mientras tanto podés
+          volver a entrar y cambiar lo que cargaste.</p>`}
 
         <div class="ev-campos">
           <label class="ev-campo"><span>Evaluación aptitudinal</span>
@@ -249,6 +263,10 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
       if (!calc) { estadoEl.innerHTML = '<p class="ev-msg-error">Completá todos los campos antes de guardar.</p>'; return; }
       btnGuardar.disabled = true; btnGuardar.textContent = 'Guardando…';
       try {
+        // Si el año cerró mientras el formulario estaba abierto, no se pisan los números finales.
+        if (previa && (await empresasCerradas(anio).catch(() => new Set())).has(p.empresa)) {
+          throw new Error(`la evaluación ${anio} ya se cerró con los números finales. Si hay que corregir algo, pedíselo a RRHH.`);
+        }
         const body = {
           legajo: +p.legajo, empresa: p.empresa, anio, tipo,
           ausentismo_dias, tardanzas_cant,
@@ -275,6 +293,35 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
         btnGuardar.disabled = false; btnGuardar.textContent = previa ? 'Actualizar evaluación' : 'Guardar evaluación';
       }
     });
+  }
+
+  // Evaluación de un año ya cerrado: solo lectura, con los números definitivos.
+  function renderAnualCerrada(p, tipo, cfg, ev) {
+    const fila = (etq, valor) => `<div class="ev-ro-fila"><span>${etq}</span><strong>${valor}</strong></div>`;
+    const color = RESULTADO_COLOR[ev.resultado] || 'inherit';
+    contenido.innerHTML = `
+      <button type="button" class="ev-btn-sec" id="ev-volver">← Volver a mi lista</button>
+      <div class="ev-form-card">
+        <h2 class="ev-form-tit">${eP(p.apellido_y_nombre)}</h2>
+        <p class="ev-form-sub">Evaluación anual ${anio} · ${TIPO_LABEL[tipo] || tipo} · Legajo #${p.legajo}</p>
+        <p class="ev-nota ev-nota--cerrada">Esta evaluación ya está cerrada con los números finales del año. Si hay que corregir algo, pedíselo a RRHH.</p>
+        <div class="ev-kpis">
+          <div class="ev-kpi"><span class="ev-kpi-num">${ev.ausentismo_dias ?? 0}</span><span class="ev-kpi-lbl">Días de ausentismo</span></div>
+          <div class="ev-kpi"><span class="ev-kpi-num">${ev.tardanzas_cant ?? 0}</span><span class="ev-kpi-lbl">Llegadas tarde / salidas ant.</span></div>
+        </div>
+        <div class="ev-ro">
+          ${fila('Evaluación aptitudinal', labelNivel(ev.evaluacion_aptitudinal))}
+          ${fila('Evaluación operativa', labelNivel(ev.evaluacion_operativa))}
+          ${cfg.epp_max ? fila('Cumplimiento de uso de EPP', labelNivel(ev.epp_nivel)) : ''}
+          ${cfg.reprocesos_max ? fila(eP(cfg.reprocesos_label || REPROCESOS_LABEL_DEFAULT), labelNivel(ev.reprocesos_nivel)) : ''}
+          ${ev.aspecto_destacable ? fila('Aspecto destacable', eP(ev.aspecto_destacable)) : ''}
+          ${ev.aspecto_mejorar ? fila('Aspecto a mejorar', eP(ev.aspecto_mejorar)) : ''}
+        </div>
+        ${ev.puntaje != null ? `<div id="ev-preview"><div class="ev-resultado" style="border-color:${color}">
+          <span class="ev-resultado-num" style="color:${color}">${(+ev.puntaje).toFixed(1)}</span>
+          <span class="ev-resultado-lbl" style="color:${color}">${RESULTADO_LABEL[ev.resultado] || ''}</span></div></div>` : ''}
+      </div>`;
+    contenido.querySelector('#ev-volver').addEventListener('click', renderLista);
   }
 
   // ── Período de prueba (F-101) ──────────────────────────────────────────────

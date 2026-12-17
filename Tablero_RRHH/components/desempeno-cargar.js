@@ -20,6 +20,8 @@ import { mejorarSelectsEscala } from './selector-escala.js';
 import { generarInformeAnualPDF } from './desempeno-informe.js';
 import { obtenerSeguridadHyS } from '../data/seguridad-hys.js';
 import { campoSeguridadHyS, nivelMasCercano } from './campo-seguridad-hys.js';
+import { calcularDesempeno, resultadoDe, corresponde, esReingreso, PRIMER_ANIO_CON_DATOS_TANGO } from '../data/desempeno-reglas.js';
+export { calcularDesempeno, resultadoDe, corresponde, esReingreso, PRIMER_ANIO_CON_DATOS_TANGO };
 
 export const EMP_LABEL  = { CIMOMET: 'Cimomet', COMOING: 'Co.mo.ing' };
 export const TIPO_LABEL = { mensual: 'Mensual', quincenal: 'Quincenal' };
@@ -35,7 +37,7 @@ export const ANIO_MINIMO_DESEMPENO = 2025;
 // (rrhh_horas_mensual / rrhh_tardanzas_salidas). 2025 quedó habilitado más arriba solo como
 // referencia manual, pero no hay datos de Tango de ese año — por eso ahí esos dos campos se
 // cargan a mano en vez de salir automáticos (ver renderForm).
-export const PRIMER_ANIO_CON_DATOS_TANGO = 2026;
+// (PRIMER_ANIO_CON_DATOS_TANGO vive en data/desempeno-reglas.js; se importa arriba.)
 export function aniosDisponiblesDesempeno() {
   const anioActual = new Date().getFullYear();
   const anios = [];
@@ -89,16 +91,8 @@ export const NIVELES_F84 = [
 // Un aspecto puede estar desactivado (cfg.epp_max/reprocesos_max en null, ver Desempeño →
 // Parametrización → Personalizar por puesto) — en ese caso no se le pide esa pregunta y no suma
 // ni resta puntaje, en vez de romper la cuenta con un NaN.
-export function calcularDesempeno({ ausentismo_dias, tardanzas_cant, epp_nivel, reprocesos_nivel, evaluacion_aptitudinal, evaluacion_operativa }, cfg = CONFIG_DEFAULT.quincenal) {
-  const pAus    = Math.max(cfg.ausentismo_max * (1 - ausentismo_dias / cfg.ausentismo_dias_cero), 0);
-  const pTard   = Math.max(cfg.tardanzas_max * (1 - tardanzas_cant / cfg.tardanzas_cant_cero), 0);
-  const pEpp    = cfg.epp_max ? ((epp_nivel ?? 0) / 100 * cfg.epp_max) : 0;
-  const pRepro  = cfg.reprocesos_max ? ((reprocesos_nivel ?? 0) / 100 * cfg.reprocesos_max) : 0;
-  const evalProm = (evaluacion_aptitudinal + evaluacion_operativa) / 2;
-  const pEval   = evalProm / 100 * cfg.evaluacion_max;
-  const puntaje = pAus + pTard + pEpp + pRepro + pEval;
-  return { puntaje, resultado: resultadoDe(puntaje), desglose: { pAus, pTard, pEpp, pRepro, pEval } };
-}
+// La fórmula (calcularDesempeno) vive en data/desempeno-reglas.js: la comparten el Tablero, el
+// portal de evaluadores y la Edge Function evaluaciones-avisos.
 // Detecta reingresos: gente que renuncia (para cobrar el Fondo de Cese Laboral, algo habitual en
 // el convenio) y vuelve a entrar sin haber dejado de trabajar en la práctica. Tango le pisa
 // `fecha_ingreso` con la fecha de la recontratación, pero el legajo es el mismo de siempre.
@@ -110,11 +104,7 @@ export function calcularDesempeno({ ausentismo_dias, tardanzas_cant, epp_nivel, 
 // empezó a registrar gente — si alguien reingresó antes de esa fecha, no hay nada contra qué
 // comparar. Para esos casos, `manualSet` (de data/reingresos-manuales.js, cargado a mano desde
 // Desempeño → Parametrización) completa lo que la detección automática no puede ver.
-export function esReingreso(persona, manualSet = null) {
-  const automatico = !!(persona.fecha_ingreso && persona.creado_en && persona.fecha_ingreso > persona.creado_en.slice(0, 10));
-  if (automatico) return true;
-  return !!manualSet?.has(`${persona.legajo}|${persona.empresa}`);
-}
+// (esReingreso vive en data/desempeno-reglas.js.)
 
 // Ventana de período de prueba (F-101) — compartida acá y en desempeno-prueba.js para poder
 // decidir, desde CUALQUIERA de los dos módulos, si a una persona le corresponde anual o período
@@ -160,22 +150,7 @@ export function personaConFechaEfectiva(persona, forzadosMap) {
 // ej. Gerencia: clasificado mensual para Presentismo, pero no se evalúa).
 // A quien reingresó se lo da directamente por cumplido: no sabemos su antigüedad real, pero es
 // mayor a la que muestra `fecha_ingreso`, así que no tiene sentido hacerlo esperar 365 días de nuevo.
-export function corresponde(persona, anio, mapaClasif, manualSet = null, puestosExcluidos = null) {
-  if (!persona.activo || !persona.fecha_ingreso) return false;
-  const tipo = tipoPuesto(persona.desc_puesto, mapaClasif);
-  if (tipo !== 'mensual' && tipo !== 'quincenal') return false;
-  if (puestosExcluidos?.has(normPuesto(persona.desc_puesto))) return false;
-  if (esReingreso(persona, manualSet)) return true;
-  const cierre  = new Date(`${anio}-12-31T00:00:00`);
-  const ingreso = new Date(`${persona.fecha_ingreso}T00:00:00`);
-  return (cierre - ingreso) / 86400000 >= 365;
-}
-
-export function resultadoDe(puntaje) {
-  if (puntaje < 40) return 'revision';
-  if (puntaje < 60) return 'regular';
-  return 'bueno';
-}
+// (corresponde y resultadoDe viven en data/desempeno-reglas.js.)
 
 // Monta en `formEl` la evaluación anual (F-84) de una persona puntual — llamado desde el
 // submódulo unificado "Desempeño → Evaluaciones" (desempeno-evaluaciones.js), que es quien decide

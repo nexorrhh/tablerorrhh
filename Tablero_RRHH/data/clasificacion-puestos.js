@@ -1,4 +1,5 @@
 import { sbTraerTodoCache, sbUpsert, sbDelete } from './supabase-rest.js';
+import { normPuesto, tipoPuesto } from './desempeno-reglas.js';
 
 // Fuente única de verdad para saber si un puesto liquida mensual o quincenal.
 // La clasificación vive en la tabla rrhh_puestos_config (desc_puesto → tipo).
@@ -9,9 +10,9 @@ import { sbTraerTodoCache, sbUpsert, sbDelete } from './supabase-rest.js';
 // el actualizador de Tango a veces reescribe el mismo puesto con otra capitalización (ej.
 // "RRHH" pasa a "Rrhh"), y sin esto la clasificación de ese puesto se perdía silenciosamente
 // en cada sincronización.
-export function normPuesto(s) {
-  return (s || '').trim().toUpperCase();
-}
+// (normPuesto y tipoPuesto viven en data/desempeno-reglas.js, sin dependencias, para que los
+// pueda usar también la Edge Function evaluaciones-avisos.)
+export { normPuesto, tipoPuesto };
 
 export async function obtenerClasificacionPuestos() {
   // Fallback intencional: la usan muchas pantallas como dato secundario; si falla, todos los
@@ -25,10 +26,7 @@ export async function obtenerClasificacionPuestos() {
   return new Map(rows.map(f => [normPuesto(f.desc_puesto), f.tipo]));
 }
 
-// mapa: el Map devuelto por obtenerClasificacionPuestos().
-export function tipoPuesto(descPuesto, mapa) {
-  return mapa.get(normPuesto(descPuesto)) || 'sin_asignar';
-}
+// tipoPuesto(descPuesto, mapa) — mapa: el Map devuelto por obtenerClasificacionPuestos().
 
 export async function guardarClasificacionPuesto(descPuesto, tipo) {
   try {

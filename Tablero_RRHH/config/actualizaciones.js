@@ -15,6 +15,17 @@ export const aprobadorActualizaciones = 'Angulo, Valentin Eduardo';
 
 export const actualizaciones = [
   {
+    version: '1.10',
+    fecha: '2026-12-17',
+    titulo: 'Avisos de evaluaciones de desempeño por mail',
+    cambios: [
+      { modulo: 'Desempeño', texto: 'Cada lunes, cada evaluador recibe un mail con las personas que le faltan evaluar y un link personal que entra directo al portal, sin nombre ni DNI.' },
+      { modulo: 'Desempeño', texto: 'Las evaluaciones del año se pueden ir cargando antes de fin de año: las faltas, llegadas tarde y el EPP de Higiene y Seguridad se actualizan solos y se muestran "hasta hoy".' },
+      { modulo: 'Desempeño', texto: 'Cierre automático: cuando Tango tiene cargado diciembre completo, las evaluaciones se recalculan con los números finales del año y quedan cerradas en el portal.' },
+      { modulo: 'Configuración', texto: 'Desempeño → Evaluadores → "Avisos por mail": modo apagado, prueba o todos, mails en copia, vista previa del mail de cada evaluador, envío en el momento, estado del cierre y últimos envíos.' },
+    ],
+  },
+  {
     version: '1.9',
     fecha: '2026-12-07',
     titulo: 'Vencimientos de Administración, novedades en búsquedas y registro de versiones',
