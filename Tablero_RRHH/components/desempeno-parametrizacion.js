@@ -127,6 +127,9 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
   renderPorPuesto(contenedor.querySelector('#dparam-puesto'));
   renderEvaluadores(contenedor.querySelector('#dparam-evaluadores'));
   renderReingresos(contenedor.querySelector('#dparam-reingresos'));
+  // Si un evaluador dejó la empresa, se abre directo en Evaluadores: es lo que hay que resolver
+  // (y adonde lleva el "Resolver" del globito de Configuración).
+  if (contenedor.querySelector('#evd-bajas .evd-baja')) contenedor.querySelector('[data-subtab="evaluadores"]').click();
 
   // ── Reingresos marcados a mano ──────────────────────────────────────────────
   // Complementa a la detección automática (esReingreso, en desempeno-cargar.js) para los casos
@@ -691,6 +694,10 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
         .filter(ev => evaluadorDeBaja(ev, empPorClave))
         .map(ev => ({ ev, puestos: asignaciones.filter(a => a.evaluador_id === ev.id).map(a => a.desc_puesto).sort((a, b) => a.localeCompare(b)) }))
         .filter(b => b.puestos.length);
+      // Globito en la sub-solapa "Evaluadores", para verlo aunque se esté en otra.
+      const tab = contenedor.querySelector('[data-subtab="evaluadores"]');
+      tab.querySelector('.evd-tab-badge')?.remove();
+      if (bajas.length) tab.insertAdjacentHTML('beforeend', `<span class="evd-tab-badge" aria-label="${bajas.length} pendiente${bajas.length === 1 ? '' : 's'}">${bajas.length}</span>`);
       if (!bajas.length) { bajasEl.innerHTML = ''; return; }
       const personas = puesto => activos.filter(p => normPuesto(p.desc_puesto) === normPuesto(puesto)).length;
       bajasEl.innerHTML = `

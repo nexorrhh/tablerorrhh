@@ -8073,3 +8073,4 @@ html[data-tema="oscuro"] .desem__pendiente-fila:hover { background: rgba(255,255
 .evd-baja__lista { margin: 0 0 var(--espacio-m); padding-left: 18px; font-size: 0.875rem; }
 .evd-baja__lista li { margin-bottom: 4px; }
 .pind__grupo-badge.evd-baja__badge { color: var(--color-error); border-color: var(--color-error); background: #fef2f2; font-weight: 600; }
+.evd-tab-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: #ef4444; color: #fff; font-size: 0.65rem; font-weight: 700; line-height: 1; vertical-align: middle; }

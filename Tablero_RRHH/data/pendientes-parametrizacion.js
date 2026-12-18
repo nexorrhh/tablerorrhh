@@ -3,12 +3,14 @@
 //   puestos       → puestos del plantel activo sin clasificar como mensual/quincenal
 //   presentismo   → conceptos de ausencia de Tango sin categoría
 //   desempeno     → personas activas (mensuales/quincenales) cuyo puesto no tiene evaluador
+//                   (o lo tiene uno desactivado o dado de baja en Tango)
 //   vacaciones    → puestos sin sector de vacaciones (solo si el módulo está instalado)
 // Cada categoría dice en qué solapa de Configuración se resuelve (`solapa`).
 import { sbTraerTodo, sbTraerTodoCache } from './supabase-rest.js';
 import { obtenerClasificacionPuestos, tipoPuesto, normPuesto } from './clasificacion-puestos.js';
 import { obtenerClasificacionAusencias, categoriaAusencia } from './clasificacion-ausencias.js';
-import { obtenerAsignacionesPuestos } from './evaluadores.js';
+import { obtenerAsignacionesPuestos, obtenerEvaluadores } from './evaluadores.js';
+import { evaluadorVigente } from './desempeno-reglas.js';
 import { obtenerPuestosExcluidosDesempeno } from './desempeno-exclusiones.js';
 import { vacacionesConfig } from '../config/vacaciones.js';
 import { normalizarPuesto } from './vacaciones-reglas.js';
@@ -48,9 +50,18 @@ async function conceptosSinClasificar() {
     .map(([cod, x]) => ({ texto: cod || '(sin código en Tango)', detalle: `${x.descripcion ? x.descripcion + ' · ' : ''}${x.n} registro${x.n === 1 ? '' : 's'}` }));
 }
 
-async function personasSinEvaluador(activos, mapa) {
-  const [asignaciones, excluidos] = await Promise.all([obtenerAsignacionesPuestos(), obtenerPuestosExcluidosDesempeno()]);
-  const cubiertos = new Set(asignaciones.map(a => normPuesto(a.desc_puesto)));
+async function personasSinEvaluador(activos, mapa, empleados) {
+  const [asignaciones, excluidos, evaluadores] = await Promise.all([obtenerAsignacionesPuestos(), obtenerPuestosExcluidosDesempeno(), obtenerEvaluadores()]);
+  // Mismo criterio que Desempeño → Evaluadores: el puesto de alguien desactivado o que Tango dio
+  // de baja no está cubierto. Se dice quién era, para que se entienda por qué apareció.
+  const empPorClave = new Map(empleados.map(p => [`${Number(p.legajo)}|${p.empresa}`, p]));
+  const evPorId = new Map(evaluadores.map(ev => [ev.id, ev]));
+  const cubiertos = new Set(), exEvaluador = new Map();
+  asignaciones.forEach(a => {
+    const ev = evPorId.get(a.evaluador_id), k = normPuesto(a.desc_puesto);
+    if (ev && evaluadorVigente(ev, empPorClave)) cubiertos.add(k);
+    else if (ev) exEvaluador.set(k, ev.nombre);
+  });
   return activos
     .filter(p => {
       const tipo = tipoPuesto(p.desc_puesto, mapa);
@@ -59,7 +70,10 @@ async function personasSinEvaluador(activos, mapa) {
       return !excluidos.has(k) && !cubiertos.has(k);
     })
     .sort((a, b) => (a.apellido_y_nombre || '').localeCompare(b.apellido_y_nombre || ''))
-    .map(p => ({ texto: p.apellido_y_nombre, detalle: p.desc_puesto || 'Sin puesto' }));
+    .map(p => {
+      const ex = exEvaluador.get(normPuesto(p.desc_puesto));
+      return { texto: p.apellido_y_nombre, detalle: `${p.desc_puesto || 'Sin puesto'}${ex ? ` · su evaluador (${ex}) ya no está: fue dado de baja o desactivado` : ''}` };
+    });
 }
 
 async function puestosSinSectorVacaciones(activos) {
@@ -82,7 +96,8 @@ async function puestosSinSectorVacaciones(activos) {
 // solapas de Configuración que la persona ve (las demás categorías no se calculan).
 export async function calcularPendientes(solapasVisibles) {
   const ve = id => solapasVisibles.includes(id);
-  const activos = (await sbTraerTodoCache('empleados?select=legajo,apellido_y_nombre,empresa,desc_puesto,activo&order=id.asc')).filter(e => e.activo);
+  const empleados = await sbTraerTodoCache('empleados?select=legajo,apellido_y_nombre,empresa,desc_puesto,activo&order=id.asc');
+  const activos = empleados.filter(e => e.activo);
   const mapa = await obtenerClasificacionPuestos();
 
   const defs = [
@@ -93,8 +108,8 @@ export async function calcularPendientes(solapasVisibles) {
       ayuda: 'Conceptos de justificación de Tango que no tienen motivo (enfermedad, accidente, licencia, aviso, sin aviso).',
       calc: conceptosSinClasificar },
     { id: 'desempeno', solapa: 'desempeno', titulo: 'Personas sin evaluador',
-      ayuda: 'Su puesto no está asignado a ningún evaluador: nadie les va a cargar la evaluación de desempeño.',
-      calc: () => personasSinEvaluador(activos, mapa) },
+      ayuda: 'Su puesto no está asignado a ningún evaluador, o su evaluador dejó la empresa: nadie les va a cargar la evaluación de desempeño. Se resuelve asignando el puesto a un evaluador (o agregando uno nuevo).',
+      calc: () => personasSinEvaluador(activos, mapa, empleados) },
     { id: 'vacaciones', solapa: 'vacaciones', titulo: 'Puestos sin sector de vacaciones',
       ayuda: 'Las personas de estos puestos no entran en el cálculo de cobertura de vacaciones.',
       calc: () => puestosSinSectorVacaciones(activos) },

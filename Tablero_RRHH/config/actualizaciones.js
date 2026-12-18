@@ -15,6 +15,15 @@ export const aprobadorActualizaciones = 'Angulo, Valentin Eduardo';
 
 export const actualizaciones = [
   {
+    version: '1.13',
+    fecha: '2026-12-18',
+    titulo: 'Configuración avisa cuando un evaluador deja la empresa',
+    cambios: [
+      { modulo: 'Configuración', texto: 'El globito rojo de Configuración también cuenta a las personas cuyo evaluador fue dado de baja en Tango, y en Pendientes se ve quién era su evaluador.' },
+      { modulo: 'Configuración', texto: 'Si hay un evaluador dado de baja, Configuración → Desempeño abre directo en "Evaluadores", que muestra un globito rojo con la cantidad.' },
+    ],
+  },
+  {
     version: '1.12',
     fecha: '2026-12-18',
     titulo: 'Evaluadores que dejan la empresa',
