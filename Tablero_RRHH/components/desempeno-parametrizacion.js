@@ -38,6 +38,7 @@ import { obtenerPruebaForzadaManual, marcarPruebaForzada, quitarPruebaForzada } 
 import { obtenerClasificacionPuestos, tipoPuesto, normPuesto } from '../data/clasificacion-puestos.js';
 import { EMP_LABEL, TIPO_LABEL } from './desempeno-cargar.js';
 import { renderizarAvisosDesempeno } from './desempeno-avisos.js';
+import { evaluadorDeBaja, evaluadorVigente } from '../data/desempeno-reglas.js';
 
 function eP(s) { return (s || '').toString().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function normTxt(s) { return (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
@@ -75,6 +76,8 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
   }
 
   const activos = empleados.filter(p => p.activo);
+  // Para saber si un evaluador sigue en la empresa (Tango lo da de baja → activo = false).
+  const empPorClave = new Map(empleados.map(p => [`${Number(p.legajo)}|${p.empresa}`, p]));
 
   // Lista única de puestos clasificados mensual/quincenal (los únicos a los que les corresponde
   // desempeño) — la usan tanto "Por puesto" (personalizar puntaje) como "Evaluadores" (asignar
@@ -557,6 +560,7 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
         y DNI o con el link personal que les llega por mail. Lo que carguen aparece automáticamente en "Indicadores", igual que si lo hubiera
         cargado RRHH.
       </p>
+      <div id="evd-bajas"></div>
       <div class="pres__personas-wrap" style="background:var(--color-fondo);border:1px solid var(--color-borde);border-radius:var(--radio-s);padding:var(--espacio-m);margin-bottom:var(--espacio-l)">
         <span class="desem__campo" style="font-weight:600;color:var(--color-texto-sec);font-size:0.8rem">Link del portal para los evaluadores</span>
         <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
@@ -570,7 +574,7 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
       <div id="evd-sin-asignar" style="margin-bottom:var(--espacio-l)"></div>
 
       <div style="display:flex;gap:var(--espacio-m);align-items:flex-start;flex-wrap:wrap;margin-bottom:var(--espacio-l)">
-        <div class="fichexc__agregar" style="margin:0;flex:1 1 320px">
+        <div class="fichexc__agregar" id="evd-nuevo" style="margin:0;flex:1 1 320px">
           <h3 class="pind__sec-tit" style="margin-bottom:8px">Nuevo evaluador</h3>
           <p class="pres__subtitulo" style="margin-bottom:8px">Se elige de la lista de personal — el DNI se detecta solo desde su CUIL, no hace falta tipearlo.</p>
           <input type="search" id="evd-nuevo-busq" class="plantel__busqueda" autocomplete="off"
@@ -669,12 +673,46 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
     const listaEl = el.querySelector('#evd-lista');
     const sinAsignarEl = el.querySelector('#evd-sin-asignar');
     const puestosSinEvEl = el.querySelector('#evd-puestos-sin-evaluador');
+    const bajasEl = el.querySelector('#evd-bajas');
+
+    // Solo cuentan como "cubiertos" los puestos de evaluadores que pueden evaluar: activos en el
+    // sistema y todavía en la empresa. Los de alguien desactivado o dado de baja quedan como huecos.
+    const vigente = ev => evaluadorVigente(ev, empPorClave);
+    const asignacionesVigentes = () => asignaciones.filter(a => {
+      const ev = evaluadores.find(x => x.id === a.evaluador_id);
+      return ev && vigente(ev);
+    });
     renderLista();
+
+    // Aviso en rojo: evaluadores que Tango dio de baja y todavía tienen puestos. Esa gente no le
+    // llega a nadie (ni el mail de los lunes ni el portal) hasta que se le asigne otro evaluador.
+    function renderBajas() {
+      const bajas = evaluadores
+        .filter(ev => evaluadorDeBaja(ev, empPorClave))
+        .map(ev => ({ ev, puestos: asignaciones.filter(a => a.evaluador_id === ev.id).map(a => a.desc_puesto).sort((a, b) => a.localeCompare(b)) }))
+        .filter(b => b.puestos.length);
+      if (!bajas.length) { bajasEl.innerHTML = ''; return; }
+      const personas = puesto => activos.filter(p => normPuesto(p.desc_puesto) === normPuesto(puesto)).length;
+      bajasEl.innerHTML = `
+        <div class="evd-baja" role="alert">
+          <p class="evd-baja__tit">⚠ ${bajas.length === 1 ? 'Hay un evaluador que ya no está' : `Hay ${bajas.length} evaluadores que ya no están`} en la empresa</p>
+          <p class="evd-baja__txt">${bajas.length === 1 ? 'Tango lo dio de baja: ya no recibe el aviso de los lunes ni puede' : 'Tango los dio de baja: ya no reciben el aviso de los lunes ni pueden'} entrar al portal, y la gente de sus puestos no tiene quién la evalúe.
+            <strong>Agregá un evaluador</strong> (o abrí uno existente) y asignale estos puestos — se les quitan solos a quien se fue.</p>
+          <ul class="evd-baja__lista">
+            ${bajas.map(b => `<li><strong>${eP(b.ev.nombre)}</strong> · ${b.puestos.map(p => `${eP(p)} (${personas(p)} persona${personas(p) !== 1 ? 's' : ''})`).join(', ')}</li>`).join('')}
+          </ul>
+          <button type="button" class="pres__btn-confirmar" id="evd-bajas-agregar">+ Agregar evaluador</button>
+        </div>`;
+      bajasEl.querySelector('#evd-bajas-agregar').addEventListener('click', () => {
+        el.querySelector('#evd-nuevo').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        busqNuevo.focus({ preventScroll: true });
+      });
+    }
 
     // Mismo "hueco" que renderSinAsignar(), pero por PUESTO en vez de por persona — para saber de
     // un vistazo qué asignar, sin tener que ir contando personas repetidas del mismo puesto.
     function renderPuestosSinEvaluador() {
-      const cubiertos = new Set(asignaciones.map(a => normPuesto(a.desc_puesto)));
+      const cubiertos = new Set(asignacionesVigentes().map(a => normPuesto(a.desc_puesto)));
       const sinEvaluador = puestosDesempeno().filter(p => !cubiertos.has(normPuesto(p.puesto)));
       puestosSinEvEl.innerHTML = `
         <span class="desem__campo" style="font-weight:600;color:var(--color-texto-sec);font-size:0.8rem">Puestos sin evaluador (${sinEvaluador.length})</span>
@@ -691,7 +729,7 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
     // evaluador, asignar/quitar un puesto), porque renderLista() ya es el punto central por el
     // que pasa todo eso.
     function renderSinAsignar() {
-      const puestosCubiertos = new Set(asignaciones.map(a => normPuesto(a.desc_puesto)));
+      const puestosCubiertos = new Set(asignacionesVigentes().map(a => normPuesto(a.desc_puesto)));
       const sinAsignar = activos
         .filter(p => !puestosCubiertos.has(normPuesto(p.desc_puesto)))
         .sort((a, b) => a.apellido_y_nombre.localeCompare(b.apellido_y_nombre));
@@ -718,6 +756,7 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
     }
 
     function renderLista() {
+      renderBajas();
       renderSinAsignar();
       renderPuestosSinEvaluador();
       if (!evaluadores.length) {
@@ -778,7 +817,9 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
             <div class="pind__grupo-header-izq">
               <h2 class="pind__grupo-titulo">${eP(ev.nombre)}</h2>
               <div class="pind__grupo-badges">
-                <span class="pind__grupo-badge ${ev.activo ? 'pind__grupo-badge--activo' : 'pind__grupo-badge--desvinc'}">${ev.activo ? 'Activo' : 'Desactivado'}</span>
+                ${evaluadorDeBaja(ev, empPorClave)
+                  ? '<span class="pind__grupo-badge evd-baja__badge" title="Tango dio de baja su legajo: no recibe avisos ni entra al portal">Dado de baja en Tango</span>'
+                  : `<span class="pind__grupo-badge ${ev.activo ? 'pind__grupo-badge--activo' : 'pind__grupo-badge--desvinc'}">${ev.activo ? 'Activo' : 'Desactivado'}</span>`}
                 ${ev.legajo != null ? `<span class="pind__grupo-badge pind__grupo-badge--desvinc">Legajo #${ev.legajo} · ${EMP_LABEL[ev.empresa] || ev.empresa}</span>` : ''}
                 <span class="pind__grupo-badge pind__grupo-badge--desvinc">${puestosAsig.length} puesto${puestosAsig.length !== 1 ? 's' : ''} · ${personasCount} persona${personasCount !== 1 ? 's' : ''}</span>
                 ${ev.email
@@ -865,7 +906,8 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
         // volver a asignar acá (se explica a quién lo tiene en vez de dejarlo elegir igual).
         const yaAsignados = new Set(asignaciones.filter(a => a.evaluador_id === ev.id).map(a => normPuesto(a.desc_puesto)));
         const otroPorPuesto = new Map(); // puesto normalizado -> nombre del evaluador que ya lo tiene
-        asignaciones.forEach(a => {
+        // Los puestos de alguien desactivado o dado de baja no bloquean: se pueden pasar a este.
+        asignacionesVigentes().forEach(a => {
           if (a.evaluador_id === ev.id) return;
           const otro = evaluadores.find(e => e.id === a.evaluador_id);
           otroPorPuesto.set(normPuesto(a.desc_puesto), otro?.nombre || 'otro evaluador');
@@ -896,6 +938,11 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
             const puesto = btn.dataset.puesto;
             busq.value = ''; resultadosEl.hidden = true;
             try {
+              // Si lo tenía alguien que ya no evalúa (dado de baja / desactivado), se le quita: un
+              // puesto es de un solo evaluador a la vez.
+              const anteriores = asignaciones.filter(a => a.evaluador_id !== ev.id && normPuesto(a.desc_puesto) === normPuesto(puesto));
+              for (const a of anteriores) await quitarPuestoAsignado(a.evaluador_id, a.desc_puesto);
+              asignaciones = asignaciones.filter(a => !anteriores.includes(a));
               await agregarPuestoAsignado(ev.id, puesto);
               asignaciones.push({ evaluador_id: ev.id, desc_puesto: puesto });
               renderLista();

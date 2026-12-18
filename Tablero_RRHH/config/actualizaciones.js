@@ -15,6 +15,16 @@ export const aprobadorActualizaciones = 'Angulo, Valentin Eduardo';
 
 export const actualizaciones = [
   {
+    version: '1.12',
+    fecha: '2026-12-18',
+    titulo: 'Evaluadores que dejan la empresa',
+    cambios: [
+      { modulo: 'Desempeño', texto: 'Un evaluador que Tango da de baja deja de recibir el aviso de los lunes y ya no puede entrar al portal de evaluadores (ni con su link ni con nombre y DNI).' },
+      { modulo: 'Configuración', texto: 'En Desempeño → Evaluadores aparece un aviso en rojo con los evaluadores dados de baja, los puestos que quedaron sin evaluador y cuántas personas hay en cada uno, con un botón para agregar un evaluador nuevo.' },
+      { modulo: 'Configuración', texto: 'Los puestos de un evaluador dado de baja se pueden asignar directamente a otro evaluador: se le quitan solos a quien se fue, y las evaluaciones ya cargadas no se pierden.' },
+    ],
+  },
+  {
     version: '1.11',
     fecha: '2026-12-17',
     titulo: 'El aviso de evaluaciones también recuerda los períodos de prueba',

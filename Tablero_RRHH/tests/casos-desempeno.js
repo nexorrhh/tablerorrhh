@@ -2,7 +2,7 @@
 // evaluaciones-avisos).
 import {
   ultimoDiaHabilDiciembre, anioCompletoEnTango, corresponde, calcularDesempeno, CONFIG_DEFAULT, normPuesto,
-  correspondePrueba, enVentanaPrueba,
+  correspondePrueba, enVentanaPrueba, evaluadorDeBaja, evaluadorVigente,
 } from '../data/desempeno-reglas.js';
 
 function igual(obtenido, esperado, que) {
@@ -58,6 +58,18 @@ export const casos = [
       igual(correspondePrueba(p({ fecha_ingreso: '2026-11-01', creado_en: '2025-01-10T00:00:00Z' }), hoy), false, 'reingreso');
       igual(correspondePrueba(p({ fecha_ingreso: '2026-12-20' }), hoy), false, 'todavía no ingresó');
       igual(correspondePrueba(p({ fecha_ingreso: null }), hoy), false, 'sin fecha de ingreso');
+    },
+  },
+  {
+    nombre: 'Desempeño: evaluador dado de baja en Tango deja de valer',
+    fn() {
+      const emp = new Map([['55|COMOING', { activo: false }], ['17|CIMOMET', { activo: true }]]);
+      igual(evaluadorDeBaja({ activo: true, legajo: '55', empresa: 'COMOING' }, emp), true, 'baja en Tango (legajo como texto)');
+      igual(evaluadorVigente({ activo: true, legajo: 55, empresa: 'COMOING' }, emp), false, 'no vigente');
+      igual(evaluadorVigente({ activo: true, legajo: 17, empresa: 'CIMOMET' }, emp), true, 'sigue en la empresa');
+      igual(evaluadorVigente({ activo: false, legajo: 17, empresa: 'CIMOMET' }, emp), false, 'desactivado a mano');
+      igual(evaluadorVigente({ activo: true, legajo: null, empresa: null }, emp), true, 'sin legajo: no hay contra qué comparar');
+      igual(evaluadorVigente({ activo: true, legajo: 999, empresa: 'CIMOMET' }, emp), true, 'legajo que no está en empleados');
     },
   },
   {

@@ -5,6 +5,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../data/fuentes.js';
 import { hashear } from '../data/evaluadores.js';
 import { guardarSesionEvaluador } from './evaluador-sesion.js';
+import { evaluadorVigente } from '../data/desempeno-reglas.js';
 
 const HDR = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` };
 
@@ -20,8 +21,13 @@ export function mostrarLoginEvaluador(contenedor, aviso = '') {
 
     let evaluadores = [];
     try {
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/iso_evaluadores?activo=eq.true&select=id,nombre,documento_hash&order=nombre.asc`, { headers: HDR });
-      evaluadores = r.ok ? await r.json() : [];
+      const [r, rBajas] = await Promise.all([
+        fetch(`${SUPABASE_URL}/rest/v1/iso_evaluadores?activo=eq.true&select=id,nombre,documento_hash,activo,legajo,empresa&order=nombre.asc`, { headers: HDR }),
+        fetch(`${SUPABASE_URL}/rest/v1/empleados?activo=eq.false&select=legajo,empresa,activo&limit=5000`, { headers: HDR }),
+      ]);
+      // Quien ya no trabaja en la empresa (baja en Tango) no aparece para entrar.
+      const bajas = new Map((rBajas.ok ? await rBajas.json() : []).map(f => [`${Number(f.legajo)}|${f.empresa}`, f]));
+      evaluadores = (r.ok ? await r.json() : []).filter(ev => evaluadorVigente(ev, bajas));
     } catch {
       evaluadores = [];
     }

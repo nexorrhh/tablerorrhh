@@ -8065,3 +8065,11 @@ html[data-tema="oscuro"] .desem__pendiente-fila:hover { background: rgba(255,255
 .davi__sub { color: var(--color-texto-muted); font-size: 0.75rem; }
 .sol__modal.davi-vp { max-width: 680px; }
 .davi-vp__marco { width: 100%; height: min(70vh, 640px); border: 1px solid var(--color-borde); border-radius: var(--radio-s); background: #fff; }
+
+/* Evaluadores dados de baja en Tango (Desempeño → Parametrización → Evaluadores) */
+.evd-baja { margin-bottom: var(--espacio-l); padding: var(--espacio-m); background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid var(--color-error); border-radius: var(--radio-s); color: #7f1d1d; }
+.evd-baja__tit { margin: 0 0 6px; font-weight: 700; color: var(--color-error); }
+.evd-baja__txt { margin: 0 0 8px; font-size: 0.875rem; }
+.evd-baja__lista { margin: 0 0 var(--espacio-m); padding-left: 18px; font-size: 0.875rem; }
+.evd-baja__lista li { margin-bottom: 4px; }
+.pind__grupo-badge.evd-baja__badge { color: var(--color-error); border-color: var(--color-error); background: #fef2f2; font-weight: 600; }

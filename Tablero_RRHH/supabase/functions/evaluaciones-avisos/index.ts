@@ -150,6 +150,22 @@ export function corresponde(persona, anio, mapaClasif, manualSet = null, puestos
   return (cierre - ingreso) / 86400000 >= 365;
 }
 
+// ── Evaluadores ─────────────────────────────────────────────────────────────
+// Un evaluador sirve mientras esté activo en el sistema y siga trabajando en la empresa: si Tango
+// da de baja su legajo, deja de recibir avisos y de poder entrar al portal, y sus puestos cuentan
+// como "sin evaluador" hasta que RRHH se los asigne a otro.
+// `empleadosPorClave`: Map de "legajo|empresa" → fila de empleados (con `activo`). Si el evaluador
+// no tiene legajo o no aparece en empleados, se lo deja como está (no hay contra qué comparar).
+export function evaluadorDeBaja(evaluador, empleadosPorClave) {
+  if (evaluador.legajo == null) return false;
+  const emp = empleadosPorClave?.get(`${Number(evaluador.legajo)}|${evaluador.empresa}`);
+  return !!emp && emp.activo === false;
+}
+
+export function evaluadorVigente(evaluador, empleadosPorClave) {
+  return !!evaluador.activo && !evaluadorDeBaja(evaluador, empleadosPorClave);
+}
+
 // ── Período de prueba (F-101) ───────────────────────────────────────────────
 export const VENTANA_DIAS = 90;          // PG-6.01: "antes de cumplir los tres meses"
 export const VENTANA_VISIBLE_DIAS = 180; // hasta acá la persona cuenta como "en período de prueba" (todavía no va a la anual)
@@ -299,6 +315,13 @@ async function leerConfig() {
   return data ?? { anio: new Date().getFullYear(), modo: "apagado", evaluadores_prueba: [], emails_copia: [] }
 }
 
+// Legajos dados de baja en Tango, como Map "legajo|empresa" → { activo: false } (lo que espera
+// evaluadorVigente/evaluadorDeBaja de las reglas).
+async function empleadosDeBaja(): Promise<Map<string, any>> {
+  const filas = await todo(() => sb.from("empleados").select("legajo, empresa, activo").eq("activo", false).order("id"))
+  return new Map(filas.map((f: any) => [clave(f.legajo, f.empresa), f]))
+}
+
 // Hoy según Argentina (UTC-3): la función corre en UTC y los días de período de prueba se
 // cuentan como en el portal.
 const hoyArgentina = () => new Date(Date.now() - 3 * 60 * 60 * 1000)
@@ -309,8 +332,8 @@ const sumarDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:
 //   prueba:     les corresponde la de período de prueba (ingreso desde 2026) y no la tienen cargada,
 //               aunque ya hayan pasado los 3 meses: sigue pendiente, vencida, hasta que se cargue.
 async function pendientesPorEvaluador(anio: number) {
-  const [evaluadores, puestos, empleados, clasif, excluidos, manual, hechas, hechasPrueba] = await Promise.all([
-    todo(() => sb.from("iso_evaluadores").select("id, nombre, email, legajo, empresa").eq("activo", true).order("nombre")),
+  const [todosEvaluadores, puestos, empleados, clasif, excluidos, manual, hechas, hechasPrueba, deBajaPorClave] = await Promise.all([
+    todo(() => sb.from("iso_evaluadores").select("id, nombre, email, legajo, empresa, activo").eq("activo", true).order("nombre")),
     todo(() => sb.from("iso_evaluadores_puestos").select("evaluador_id, desc_puesto").order("evaluador_id")),
     todo(() => sb.from("empleados").select("legajo, empresa, apellido_y_nombre, desc_puesto, activo, fecha_ingreso, creado_en").eq("activo", true).order("id")),
     todo(() => sb.from("rrhh_puestos_config").select("desc_puesto, tipo").order("desc_puesto")),
@@ -318,7 +341,11 @@ async function pendientesPorEvaluador(anio: number) {
     todo(() => sb.from("iso_periodo_prueba_manual").select("legajo, empresa").order("legajo")),
     todo(() => sb.from("iso_evaluaciones_desempeno").select("legajo, empresa").eq("anio", anio).order("id")),
     todo(() => sb.from("iso_evaluaciones_periodo_prueba").select("legajo, empresa").eq("motivo", "ingreso").order("id")),
+    empleadosDeBaja(),
   ])
+  // Un evaluador que Tango dio de baja no recibe avisos: sus puestos quedan para que RRHH los reasigne
+  // (el Tablero lo marca en rojo en Configuración → Desempeño → Evaluadores).
+  const evaluadores = todosEvaluadores.filter((ev: any) => evaluadorVigente(ev, deBajaPorClave))
   const mapaClasif = new Map(clasif.map((f: any) => [normPuesto(f.desc_puesto), f.tipo]))
   const setExcluidos = new Set(excluidos.map((f: any) => normPuesto(f.desc_puesto)))
   const setManual = new Set(manual.map((f: any) => `${f.legajo}|${f.empresa}`))
@@ -615,8 +642,8 @@ Deno.serve(async (req) => {
     if (action === "portal_sesion") {
       const id = await evaluadorDesdeToken(body.token)
       if (!id) return json({ error: "El link venció o no es válido. Esperá el aviso del lunes o entrá con tu nombre y DNI." }, 401)
-      const { data: ev } = await sb.from("iso_evaluadores").select("id, nombre, activo").eq("id", id).maybeSingle()
-      if (!ev || !ev.activo) return json({ error: "Este evaluador ya no está activo." }, 403)
+      const { data: ev } = await sb.from("iso_evaluadores").select("id, nombre, activo, legajo, empresa").eq("id", id).maybeSingle()
+      if (!ev || !evaluadorVigente(ev, await empleadosDeBaja())) return json({ error: "Este evaluador ya no está activo." }, 403)
       return json({ ok: true, evaluador: { id: ev.id, nombre: ev.nombre } })
     }
     return json({ error: "Acción no reconocida." }, 400)

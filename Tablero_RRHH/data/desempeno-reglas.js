@@ -113,6 +113,22 @@ export function corresponde(persona, anio, mapaClasif, manualSet = null, puestos
   return (cierre - ingreso) / 86400000 >= 365;
 }
 
+// ── Evaluadores ─────────────────────────────────────────────────────────────
+// Un evaluador sirve mientras esté activo en el sistema y siga trabajando en la empresa: si Tango
+// da de baja su legajo, deja de recibir avisos y de poder entrar al portal, y sus puestos cuentan
+// como "sin evaluador" hasta que RRHH se los asigne a otro.
+// `empleadosPorClave`: Map de "legajo|empresa" → fila de empleados (con `activo`). Si el evaluador
+// no tiene legajo o no aparece en empleados, se lo deja como está (no hay contra qué comparar).
+export function evaluadorDeBaja(evaluador, empleadosPorClave) {
+  if (evaluador.legajo == null) return false;
+  const emp = empleadosPorClave?.get(`${Number(evaluador.legajo)}|${evaluador.empresa}`);
+  return !!emp && emp.activo === false;
+}
+
+export function evaluadorVigente(evaluador, empleadosPorClave) {
+  return !!evaluador.activo && !evaluadorDeBaja(evaluador, empleadosPorClave);
+}
+
 // ── Período de prueba (F-101) ───────────────────────────────────────────────
 export const VENTANA_DIAS = 90;          // PG-6.01: "antes de cumplir los tres meses"
 export const VENTANA_VISIBLE_DIAS = 180; // hasta acá la persona cuenta como "en período de prueba" (todavía no va a la anual)

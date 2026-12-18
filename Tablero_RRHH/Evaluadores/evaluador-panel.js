@@ -24,6 +24,7 @@ import { obtenerSeguridadHyS } from '../data/seguridad-hys.js';
 import { campoSeguridadHyS } from '../components/campo-seguridad-hys.js';
 import { labelNivel } from '../components/desempeno-cargar.js';
 import { anioEnEvaluacion, empresasCerradas } from '../data/desempeno-avisos.js';
+import { evaluadorVigente } from '../data/desempeno-reglas.js';
 
 const HDR = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` };
 const HDR_JSON = { ...HDR, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' };
@@ -45,7 +46,7 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
 
   let empleados = [], mapaClasif = new Map(), asignaciones = [], config = null, manualSet = new Set(), configPorPuesto = new Map(), puestosExcluidos = new Set();
   try {
-    const [rE, mc, asig, cfg, ms, cpp, pe] = await Promise.all([
+    const [rE, mc, asig, cfg, ms, cpp, pe, rYo] = await Promise.all([
       fetch(`${SUPABASE_URL}/rest/v1/empleados?select=legajo,apellido_y_nombre,empresa,desc_puesto,activo,fecha_ingreso,creado_en&limit=2000`, { headers: HDR }),
       obtenerClasificacionPuestos(),
       obtenerAsignacionesDe(evaluador.id),
@@ -53,8 +54,17 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
       obtenerReingresosManualesSet(),
       obtenerConfigPorPuesto(),
       obtenerPuestosExcluidosDesempeno(),
+      fetch(`${SUPABASE_URL}/rest/v1/iso_evaluadores?id=eq.${evaluador.id}&select=activo,legajo,empresa`, { headers: HDR }),
     ]);
     empleados = rE.ok ? await rE.json() : [];
+    // Una sesión abierta de alguien que mientras tanto se desactivó o fue dado de baja en Tango.
+    const yo = rYo.ok ? (await rYo.json())[0] : null;
+    const porClave = new Map(empleados.map(p => [`${Number(p.legajo)}|${p.empresa}`, p]));
+    if (rYo.ok && (!yo || !evaluadorVigente(yo, porClave))) {
+      cerrarSesionEvaluador();
+      contenedor.innerHTML = '<div class="ev-card"><h1 class="ev-marca">Evaluaciones de desempeño</h1><p class="ev-vacio">Tu usuario de evaluador ya no está activo. Si creés que es un error, avisale a RRHH.</p></div>';
+      return;
+    }
     mapaClasif = mc;
     asignaciones = asig;
     config = cfg;
