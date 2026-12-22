@@ -15,6 +15,16 @@ export const aprobadorActualizaciones = 'Angulo, Valentin Eduardo';
 
 export const actualizaciones = [
   {
+    version: '1.14',
+    fecha: '2026-12-22',
+    titulo: 'Nuevo módulo Capacitaciones: plan anual (F-42)',
+    cambios: [
+      { modulo: 'Capacitaciones', texto: 'Nuevo módulo Capacitaciones con el plan anual de capacitación y entrenamiento (F-42), igual que la planilla: una fila por capacitación, con X en los meses planificados y en verde los meses en que se realizó (se puede planificar en un mes y realizar en otro). Se marca tocando el mes.' },
+      { modulo: 'Capacitaciones', texto: 'Cada capacitación tiene su eficacia (efectiva / no efectiva) y se le puede adjuntar el acta escaneada.' },
+      { modulo: 'Capacitaciones', texto: 'Ya están cargados los planes 2025 y 2026 de las planillas, y el plan de cada año se puede imprimir con el formato del F-42.' },
+    ],
+  },
+  {
     version: '1.13',
     fecha: '2026-12-18',
     titulo: 'Configuración avisa cuando un evaluador deja la empresa',

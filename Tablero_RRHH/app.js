@@ -239,6 +239,7 @@ const PANTALLAS = {
   'pres-parametrizacion':    { m: () => import('./components/presentismo-parametrizacion.js'), f: 'renderizarPresentismoParametrizacion' },
   'desem-evaluaciones':      { m: () => import('./components/desempeno-evaluaciones.js'),   f: 'renderizarDesempenoEvaluaciones' },
   'desem-indicadores':       { m: () => import('./components/desempeno-indicadores.js'),    f: 'renderizarDesempenoIndicadores' },
+  'cap-plan':                { m: () => import('./components/capacitaciones-plan.js'), f: 'renderizarCapacitacionesPlan' },
   'desem-parametrizacion':   { m: () => import('./components/desempeno-parametrizacion.js'), f: 'renderizarDesempenoParametrizacion' },
   'vac-resumen':             { m: () => import('./components/vacaciones-resumen.js'),       f: 'renderizarVacacionesResumen',
                                // "configuracion" ahora vive en Configuración → Vacaciones (otro módulo).

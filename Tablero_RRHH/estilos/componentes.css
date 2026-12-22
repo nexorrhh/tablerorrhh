@@ -8074,3 +8074,40 @@ html[data-tema="oscuro"] .desem__pendiente-fila:hover { background: rgba(255,255
 .evd-baja__lista li { margin-bottom: 4px; }
 .pind__grupo-badge.evd-baja__badge { color: var(--color-error); border-color: var(--color-error); background: #fef2f2; font-weight: 600; }
 .evd-tab-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: #ef4444; color: #fff; font-size: 0.65rem; font-weight: 700; line-height: 1; vertical-align: middle; }
+.venc-adm__pagar { padding: 4px 10px; border: 1px solid var(--color-borde); border-radius: var(--radio-s); background: var(--color-fondo-tarjeta); color: var(--color-primario); font: inherit; font-size: 0.8rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.venc-adm__pagar:hover:not(:disabled) { border-color: var(--color-primario); background: var(--color-primario); color: #fff; }
+.venc-adm__pagar:disabled { opacity: 0.6; cursor: wait; }
+
+/* ── Capacitaciones: plan anual F-42 ─────────────────────────────────────────── */
+.venc__toast          { max-width: min(92vw, 680px); white-space: normal; text-align: center; }
+.cap__anio            { display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600; color: var(--color-texto-sec); }
+.cap__anio .venc__input { width: auto; }
+.cap__resumen         { margin: 0 0 var(--espacio-s); font-size: 0.85rem; color: var(--color-texto-sec); }
+.cap__grilla th, .cap__grilla td { padding-left: 6px; padding-right: 6px; vertical-align: middle; }
+.cap__grilla .cap__titulo { min-width: 220px; }
+.cap__grilla th.cap__mes, .cap__grilla td.cap__mes { width: 30px; padding-left: 2px; padding-right: 2px; text-align: center; font-size: 0.72rem; }
+.cap__celda           { width: 26px; height: 24px; border: 1px solid var(--color-borde); border-radius: 4px; background: var(--color-fondo-tarjeta); color: var(--color-texto); font: inherit; font-size: 0.75rem; font-weight: 700; cursor: pointer; padding: 0; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
+.cap__celda:hover     { border-color: var(--color-primario); }
+.cap__celda:focus-visible { outline: 2px solid var(--color-primario); outline-offset: 1px; }
+.cap__celda--plan     { border-color: #64748b; }
+.cap__celda--plan-real, .cap__celda--real { background: #92d050; border-color: #6aa82f; color: #1f3d0c; }
+.cap__leyenda         { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: var(--espacio-s); }
+.cap__leyenda .cap__celda { cursor: default; width: 20px; height: 18px; margin-left: 8px; }
+.cap__leyenda .cap__celda:first-child { margin-left: 0; }
+.cap__eficacia        { width: auto; min-width: 110px; padding: 4px 6px; font-size: 0.8rem; }
+.cap__eficacia--efectiva    { border-color: #6aa82f; color: #2f6b12; }
+.cap__eficacia--no_efectiva { border-color: #dc2626; color: #dc2626; }
+.cap__actas           { white-space: nowrap; font-size: 0.8rem; }
+.cap__acta            { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; }
+.cap__acta a          { color: var(--color-primario); font-weight: 600; }
+.cap__x               { border: none; background: none; color: var(--color-texto-sec); cursor: pointer; font-size: 0.95rem; line-height: 1; padding: 0 2px; }
+.cap__x:hover         { color: #dc2626; }
+.cap__adjuntar        { display: inline-block; padding: 3px 8px; border: 1px dashed var(--color-borde); border-radius: var(--radio-s); color: var(--color-primario); font-weight: 600; cursor: pointer; }
+.cap__adjuntar:hover  { border-color: var(--color-primario); }
+.cap__adjuntar:focus-within { outline: 2px solid var(--color-primario); }
+.cap__acc             { white-space: nowrap; }
+.cap__meses-f         { border: none; padding: 0; margin: 0; }
+.cap__meses-grid      { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.cap__mes-check       { display: flex; align-items: center; gap: 4px; font-size: 0.85rem; }
+.cap__error           { color: #dc2626; font-size: 0.85rem; margin: var(--espacio-s) 0 0; }
+@media (max-width: 640px) { .cap__meses-grid { grid-template-columns: repeat(4, 1fr); } }

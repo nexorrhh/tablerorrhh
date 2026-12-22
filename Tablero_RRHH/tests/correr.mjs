@@ -3,8 +3,9 @@ import { casos as casosPresentismo } from './casos-presentismo.js';
 import { casos as casosVacaciones } from './casos-vacaciones.js';
 import { casos as casosProyeccion } from './casos-proyeccion.js';
 import { casos as casosDesempeno } from './casos-desempeno.js';
+import { casos as casosCapacitaciones } from './casos-capacitaciones.js';
 
-const casos = [...casosPresentismo, ...casosVacaciones, ...casosProyeccion, ...casosDesempeno];
+const casos = [...casosPresentismo, ...casosVacaciones, ...casosProyeccion, ...casosDesempeno, ...casosCapacitaciones];
 const resultados = casos.map(c => {
   try { c.fn(); return { nombre: c.nombre, ok: true }; }
   catch (e) { return { nombre: c.nombre, ok: false, error: e.message }; }

@@ -161,6 +161,17 @@ export const navegacion = [
     ],
   },
   {
+    id: 'capacitaciones',
+    titulo: 'Capacitaciones',
+    descripcion: 'Plan anual de capacitación y entrenamiento (F-42 — PG-6.01)',
+    icono: 'documento',
+    orden: 5.6,
+    categoria: 'rrhh',
+    submodulos: [
+      { id: 'plan', titulo: 'Plan anual', tipo: 'cap-plan' },
+    ],
+  },
+  {
     id: 'vacaciones',
     titulo: 'Vacaciones',
     descripcion: 'Planificación de vacaciones y cobertura operativa',
