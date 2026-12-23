@@ -15,6 +15,14 @@ export const aprobadorActualizaciones = 'Angulo, Valentin Eduardo';
 
 export const actualizaciones = [
   {
+    version: '1.16',
+    fecha: '2026-12-23',
+    titulo: 'Sábados: historial de cada persona',
+    cambios: [
+      { modulo: 'Sábados', texto: 'En Resumen → Por persona, al tocar a alguien se abre su historial: los últimos 5 operativos, un resumen mes por mes con los días que vino y los que faltó, y la lista completa con la opción de ver solo las faltas.' },
+    ],
+  },
+  {
     version: '1.15',
     fecha: '2026-12-23',
     titulo: 'Desempeño: faltas y llegadas tarde no cuentan para los responsables',

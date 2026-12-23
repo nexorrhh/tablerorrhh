@@ -8111,3 +8111,49 @@ html[data-tema="oscuro"] .desem__pendiente-fila:hover { background: rgba(255,255
 .cap__mes-check       { display: flex; align-items: center; gap: 4px; font-size: 0.85rem; }
 .cap__error           { color: #dc2626; font-size: 0.85rem; margin: var(--espacio-s) 0 0; }
 @media (max-width: 640px) { .cap__meses-grid { grid-template-columns: repeat(4, 1fr); } }
+
+/* ── Sábados: historial de una persona ──────────────────────────────────────── */
+.sabres__ayuda { margin: 8px 0 0; font-size: 0.8rem; color: var(--color-texto-muted); }
+.sabres__fila-per { cursor: pointer; }
+.sabres__fila-per:focus-visible td { outline: none; background: #eef5fc; }
+.sabres__fila-per:focus-visible { outline: 2px solid var(--color-primario); outline-offset: -2px; }
+
+.sabhist { max-width: 640px; width: 100%; max-height: 90vh; overflow-y: auto; }
+.sabhist__cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.sabhist__sub { margin: 2px 0 0; font-size: 0.85rem; color: var(--color-texto-muted); }
+.sabhist__cerrar { border: none; background: none; font-size: 1.6rem; line-height: 1; cursor: pointer; color: var(--color-texto-muted); padding: 2px 8px; border-radius: 6px; }
+.sabhist__cerrar:hover { background: #f1f5f9; }
+.sabhist__cerrar:focus-visible { outline: 2px solid var(--color-primario); }
+.sabhist__titulo { margin: 18px 0 8px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--color-texto-muted); }
+.sabhist__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sabhist__chip { display: flex; flex-direction: column; align-items: center; min-width: 84px; padding: 8px 10px; border-radius: 8px; border: 1px solid; }
+.sabhist__chip-fecha { font-weight: 700; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.sabhist__chip-sit { font-size: 0.75rem; font-weight: 600; }
+.sabhist__chip--pres { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+.sabhist__chip--aus  { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+.sabhist__chip--noc  { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+.sabhist__chip--pend { background: #f8fafc; border-color: #e2e8f0; color: #64748b; }
+.sabhist__meses { display: flex; flex-direction: column; gap: 4px; }
+.sabhist__mes { display: grid; grid-template-columns: 120px 1fr 70px; align-items: center; gap: 8px; font-size: 0.82rem; }
+.sabhist__mes-nombre { text-transform: capitalize; color: var(--color-texto-sec); }
+.sabhist__mes-cuadros { display: flex; flex-wrap: wrap; gap: 4px; }
+.sabhist__mes-faltas { color: #b91c1c; font-weight: 600; text-align: right; }
+.sabhist__cuadro { display: inline-block; width: 16px; height: 16px; border-radius: 4px; vertical-align: middle; }
+.sabhist__cuadro--pres { background: #16a34a; }
+.sabhist__cuadro--aus  { background: #dc2626; }
+.sabhist__cuadro--noc  { background: #3b82f6; }
+.sabhist__cuadro--pend { background: #cbd5e1; }
+.sabhist__leyenda { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0 0; font-size: 0.78rem; color: var(--color-texto-muted); }
+.sabhist__leyenda .sabhist__cuadro { width: 12px; height: 12px; margin-right: 4px; }
+.sabhist__barra { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 8px; }
+.sabhist__tabla-wrap { margin-top: 8px; border: 1px solid #f1f5f9; border-radius: 8px; overflow: hidden; }
+.sabhist__sit { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+.sabhist__sit--pres { background: #f0fdf4; color: #15803d; }
+.sabhist__sit--aus  { background: #fef2f2; color: #b91c1c; }
+.sabhist__sit--noc  { background: #eff6ff; color: #1d4ed8; }
+.sabhist__sit--pend { background: #f1f5f9; color: #64748b; }
+.sabhist__vacio { padding: 24px; text-align: center; color: var(--color-texto-muted); }
+@media (max-width: 560px) {
+  .sabhist__mes { grid-template-columns: 90px 1fr; }
+  .sabhist__mes-faltas { grid-column: 2; text-align: left; }
+}

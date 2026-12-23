@@ -2,6 +2,8 @@ import { obtenerTabla } from '../data/cliente-supabase.js';
 import { sbTraerTodoCache } from '../data/supabase-rest.js';
 import { obtenerClasificacionPuestos, tipoPuesto } from '../data/clasificacion-puestos.js';
 import { crearOrdenTabla } from './tabla-ordenable.js';
+import { abrirHistorialPersona } from './sabados-historial.js';
+import { escaparHtml as esc } from './util.js';
 
 const TIPO_LABEL = { mensual: 'Mensual', quincenal: 'Quincenal', sin_asignar: 'Sin asignar' };
 
@@ -179,6 +181,7 @@ export async function renderizarSabadosResumen(contenedor) {
               <input type="search" class="sabres__filtro-busqueda" id="sabres-busq-per"
                      placeholder="Buscar por nombre…" autocomplete="off">
             </div>
+            <p class="sabres__ayuda">Tocá una persona para ver qué días vino y qué días faltó.</p>
           </div>
           <div class="sabres__tabla-wrap">
             <table class="sabres__tabla">
@@ -401,6 +404,18 @@ export async function renderizarSabadosResumen(contenedor) {
     actualizarTablaPersonas();
   });
 
+  // ── Historial de la persona (clic o Enter en la fila) ──────────────────────
+  const tbodyPer = contenedor.querySelector('#sabres-tbody-per');
+  const abrirDesde = tr => tr && abrirHistorialPersona({
+    legajo: tr.dataset.legajo, empresa: tr.dataset.empresa, nombre: tr.dataset.nombre,
+  });
+  tbodyPer.addEventListener('click', e => abrirDesde(e.target.closest('tr[data-legajo]')));
+  tbodyPer.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const tr = e.target.closest('tr[data-legajo]');
+    if (tr) { e.preventDefault(); abrirDesde(tr); }
+  });
+
   // ── Exportar CSV ────────────────────────────────────────────────────────────
   contenedor.querySelector('#sabres-export').addEventListener('click', () => {
     exportarExcel(fechas, personas);
@@ -438,7 +453,8 @@ function filaPersona(p) {
     ? `<span class="plantel__badge plantel__badge--cimomet">Cimomet</span>`
     : `<span class="plantel__badge plantel__badge--comoing">Co.mo.ing</span>`;
   return `
-    <tr>
+    <tr class="sabres__fila-per" tabindex="0" title="Ver qué días vino y qué días faltó"
+        data-legajo="${esc(p.legajo)}" data-empresa="${esc(p.empresa)}" data-nombre="${esc(p.apellido_y_nombre)}">
       <td><span class="sabres__legajo">${p.legajo}</span></td>
       <td class="sabres__td--nombre">${p.apellido_y_nombre}</td>
       <td>${badge}</td>
