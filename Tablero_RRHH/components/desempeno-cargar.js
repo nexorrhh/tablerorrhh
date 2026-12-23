@@ -23,6 +23,7 @@ import { campoSeguridadHyS, nivelMasCercano } from './campo-seguridad-hys.js';
 import {
   calcularDesempeno, resultadoDe, corresponde, esReingreso, PRIMER_ANIO_CON_DATOS_TANGO,
   VENTANA_DIAS, VENTANA_VISIBLE_DIAS, diasDesdeIngreso, correspondePrueba, enVentanaPrueba,
+  computaAusentismo, computaTardanzas,
 } from '../data/desempeno-reglas.js';
 export {
   calcularDesempeno, resultadoDe, corresponde, esReingreso, PRIMER_ANIO_CON_DATOS_TANGO,
@@ -189,6 +190,9 @@ export async function montarEvaluacionAnual(formEl, persona, ctx) {
     formEl.innerHTML = htmlError('Error al cargar los datos.', e.message);
   }
 
+  // Para los puestos donde faltas/llegadas tarde no cuentan: el número se muestra igual, con la aclaración.
+  const notaNoComputa = computa => computa ? '' : ' · <strong>No se tiene en cuenta en el puntaje de este puesto</strong>';
+
   function renderForm({ persona, tipo, anio, ausentismo_dias, tardanzas_cant, previa, seguridadHyS }) {
     // Si RRHH personalizó el puntaje de este puesto (Desempeño → Parametrización), se usa ese;
     // si no, el default de mensual/quincenal.
@@ -219,22 +223,22 @@ export async function montarEvaluacionAnual(formEl, persona, ctx) {
           <label class="desem__campo">
             <span>Días de ausentismo</span>
             <input type="number" min="0" step="1" id="desem-ausentismo-input" value="${ausentismoInicial}">
-            <span class="pind__kpi-sub">Sin datos de Tango para ${anio} · cargalo a mano</span>
+            <span class="pind__kpi-sub">Sin datos de Tango para ${anio} · cargalo a mano${notaNoComputa(computaAusentismo(cfg))}</span>
           </label>
           <label class="desem__campo">
             <span>Llegadas tarde / salidas ant.</span>
             <input type="number" min="0" step="1" id="desem-tardanzas-input" value="${tardanzasInicial}">
-            <span class="pind__kpi-sub">Sin datos de Tango para ${anio} · cargalo a mano</span>
+            <span class="pind__kpi-sub">Sin datos de Tango para ${anio} · cargalo a mano${notaNoComputa(computaTardanzas(cfg))}</span>
           </label>` : `
           <div class="pind__kpi">
             <span class="pind__kpi-num">${fmtNum(ausentismo_dias)}</span>
             <span class="pind__kpi-lbl">Días de ausentismo</span>
-            <span class="pind__kpi-sub">Automático · ${anio}</span>
+            <span class="pind__kpi-sub">Automático · ${anio}${notaNoComputa(computaAusentismo(cfg))}</span>
           </div>
           <div class="pind__kpi">
             <span class="pind__kpi-num">${tardanzas_cant}</span>
             <span class="pind__kpi-lbl">Llegadas tarde / salidas ant.</span>
-            <span class="pind__kpi-sub">Automático · ${anio}</span>
+            <span class="pind__kpi-sub">Automático · ${anio}${notaNoComputa(computaTardanzas(cfg))}</span>
           </div>`}
         </div>
 

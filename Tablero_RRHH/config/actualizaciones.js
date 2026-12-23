@@ -15,6 +15,15 @@ export const aprobadorActualizaciones = 'Angulo, Valentin Eduardo';
 
 export const actualizaciones = [
   {
+    version: '1.15',
+    fecha: '2026-12-23',
+    titulo: 'Desempeño: faltas y llegadas tarde no cuentan para los responsables',
+    cambios: [
+      { modulo: 'Desempeño', texto: 'En los puestos de Responsable, el ausentismo y las llegadas tarde ya no cuentan para el puntaje de la evaluación anual. Se siguen mostrando, con la aclaración "No se tiene en cuenta en el puntaje de este puesto", en el Tablero, en el portal de evaluadores y en el informe PDF.' },
+      { modulo: 'Desempeño', texto: 'En Configuración → Desempeño → Por puesto, ausentismo y llegadas tarde tienen la opción "No computa en el puntaje", para aplicarlo a cualquier puesto.' },
+    ],
+  },
+  {
     version: '1.14',
     fecha: '2026-12-22',
     titulo: 'Nuevo módulo Capacitaciones: plan anual (F-42)',

@@ -338,21 +338,24 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
     const subcampoNum = (id, label, value, opts = '') => `
       <label class="desem__subcampo"><span>${label}</span>
         <input type="number" min="0" step="0.5" id="${id}" value="${value}" ${opts}></label>`;
-    const checkNoEvaluar = (id, checked) => `
+    const checkNoEvaluar = (id, checked, texto = 'No evaluar este aspecto') => `
       <label class="desem__subcampo desem__subcampo--check">
-        <input type="checkbox" id="${id}" ${checked ? 'checked' : ''}> No evaluar este aspecto</label>`;
+        <input type="checkbox" id="${id}" ${checked ? 'checked' : ''}> ${texto}</label>`;
+    const NO_COMPUTA = 'No computa en el puntaje (se muestra igual)';
 
     return `
       <div class="pind__sec pind__graf-card" style="background:var(--color-fondo)">
         ${titulo ? `<h3 class="pind__sec-tit" style="margin-bottom:8px">${titulo}</h3>` : ''}
         <div class="desem__aspectos">
           ${filaAspecto('Ausentismo', `
-            ${subcampoNum(`dp-${idPrefix}-aus-max`, 'Puntos máx.', cfg.ausentismo_max)}
-            ${subcampoNum(`dp-${idPrefix}-aus-cero`, 'Días para llegar a 0', Number(cfg.ausentismo_dias_cero.toFixed(4)), 'min="0.1" step="0.1"')}
+            ${subcampoNum(`dp-${idPrefix}-aus-max`, 'Puntos máx.', cfg.ausentismo_max ?? 10, cfg.ausentismo_max == null ? 'disabled' : '')}
+            ${subcampoNum(`dp-${idPrefix}-aus-cero`, 'Días para llegar a 0', Number(cfg.ausentismo_dias_cero.toFixed(4)), `min="0.1" step="0.1" ${cfg.ausentismo_max == null ? 'disabled' : ''}`)}
+            ${checkNoEvaluar(`dp-${idPrefix}-aus-no`, cfg.ausentismo_max == null, NO_COMPUTA)}
           `)}
           ${filaAspecto('Tardanzas', `
-            ${subcampoNum(`dp-${idPrefix}-tard-max`, 'Puntos máx.', cfg.tardanzas_max)}
-            ${subcampoNum(`dp-${idPrefix}-tard-cero`, 'Cantidad para llegar a 0', Number(cfg.tardanzas_cant_cero.toFixed(4)), 'min="0.1" step="0.1"')}
+            ${subcampoNum(`dp-${idPrefix}-tard-max`, 'Puntos máx.', cfg.tardanzas_max ?? 5, cfg.tardanzas_max == null ? 'disabled' : '')}
+            ${subcampoNum(`dp-${idPrefix}-tard-cero`, 'Cantidad para llegar a 0', Number(cfg.tardanzas_cant_cero.toFixed(4)), `min="0.1" step="0.1" ${cfg.tardanzas_max == null ? 'disabled' : ''}`)}
+            ${checkNoEvaluar(`dp-${idPrefix}-tard-no`, cfg.tardanzas_max == null, NO_COMPUTA)}
           `)}
           ${filaAspecto('Cumplimiento de EPP', `
             ${subcampoNum(`dp-${idPrefix}-epp-max`, 'Puntos máx.', cfg.epp_max ?? 15, cfg.epp_max == null ? 'disabled' : '')}
@@ -391,10 +394,12 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
     const btn = el.querySelector(`#dp-${idPrefix}-guardar`);
     const noEpp = el.querySelector(`#dp-${idPrefix}-epp-no`);
     const noRepro = el.querySelector(`#dp-${idPrefix}-repro-no`);
+    const noAus = el.querySelector(`#dp-${idPrefix}-aus-no`);
+    const noTard = el.querySelector(`#dp-${idPrefix}-tard-no`);
     const reproLabel = el.querySelector(`#dp-${idPrefix}-repro-label`);
 
     function actualizarTotal() {
-      const total = +inputs['aus-max'].value + +inputs['tard-max'].value + +inputs['eval-max'].value
+      const total = (!noAus.checked ? +inputs['aus-max'].value : 0) + (!noTard.checked ? +inputs['tard-max'].value : 0) + +inputs['eval-max'].value
         + (!noEpp.checked ? +inputs['epp-max'].value : 0)
         + (!noRepro.checked ? +inputs['repro-max'].value : 0);
       totalEl.textContent = `Total: ${fmtN(total)} pts${Math.abs(total - 100) > 0.01 ? ' (no suma 100 — igual se puede guardar)' : ''}`;
@@ -402,6 +407,8 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
     }
     campos.forEach(c => inputs[c].addEventListener('input', actualizarTotal));
     noEpp.addEventListener('change', () => { inputs['epp-max'].disabled = noEpp.checked; actualizarTotal(); });
+    noAus.addEventListener('change', () => { inputs['aus-max'].disabled = inputs['aus-cero'].disabled = noAus.checked; actualizarTotal(); });
+    noTard.addEventListener('change', () => { inputs['tard-max'].disabled = inputs['tard-cero'].disabled = noTard.checked; actualizarTotal(); });
     noRepro.addEventListener('change', () => {
       inputs['repro-max'].disabled = noRepro.checked;
       if (reproLabel) reproLabel.disabled = noRepro.checked;
@@ -413,8 +420,8 @@ export async function renderizarDesempenoParametrizacion(contenedor) {
       btn.disabled = true; btn.textContent = 'Guardando…';
       try {
         const valores = {
-          ausentismo_max: +inputs['aus-max'].value, ausentismo_dias_cero: +inputs['aus-cero'].value,
-          tardanzas_max: +inputs['tard-max'].value, tardanzas_cant_cero: +inputs['tard-cero'].value,
+          ausentismo_max: !noAus.checked ? +inputs['aus-max'].value : null, ausentismo_dias_cero: +inputs['aus-cero'].value,
+          tardanzas_max: !noTard.checked ? +inputs['tard-max'].value : null, tardanzas_cant_cero: +inputs['tard-cero'].value,
           evaluacion_max: +inputs['eval-max'].value,
           epp_max: !noEpp.checked ? +inputs['epp-max'].value : null,
           reprocesos_max: !noRepro.checked ? +inputs['repro-max'].value : null,

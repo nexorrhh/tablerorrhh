@@ -2,7 +2,7 @@
 // evaluaciones-avisos).
 import {
   ultimoDiaHabilDiciembre, anioCompletoEnTango, corresponde, calcularDesempeno, CONFIG_DEFAULT, normPuesto,
-  correspondePrueba, enVentanaPrueba, evaluadorDeBaja, evaluadorVigente,
+  correspondePrueba, enVentanaPrueba, evaluadorDeBaja, evaluadorVigente, computaAusentismo, computaTardanzas,
 } from '../data/desempeno-reglas.js';
 
 function igual(obtenido, esperado, que) {
@@ -79,6 +79,16 @@ export const casos = [
       igual(+calcularDesempeno({ ...base, ausentismo_dias: 0 }, CONFIG_DEFAULT.quincenal).puntaje.toFixed(2), 90, 'sin faltas');
       igual(+calcularDesempeno({ ...base, ausentismo_dias: 2 }, CONFIG_DEFAULT.quincenal).puntaje.toFixed(2), 86, '2 faltas');
       igual(calcularDesempeno({ ...base, ausentismo_dias: 9, evaluacion_aptitudinal: 25, evaluacion_operativa: 25, epp_nivel: 0, reprocesos_nivel: 0 }, CONFIG_DEFAULT.quincenal).resultado, 'revision', 'resultado');
+    },
+  },
+  {
+    nombre: 'Desempeño: en un puesto sin faltas/llegadas tarde (responsables) no cuentan para el puntaje',
+    fn() {
+      const cfg = { ausentismo_max: null, ausentismo_dias_cero: 8, tardanzas_max: null, tardanzas_cant_cero: 24, epp_max: null, reprocesos_max: 20, evaluacion_max: 80 };
+      const base = { epp_nivel: null, reprocesos_nivel: 100, evaluacion_aptitudinal: 100, evaluacion_operativa: 100 };
+      igual(calcularDesempeno({ ...base, ausentismo_dias: 0, tardanzas_cant: 0 }, cfg).puntaje, 100, 'sin faltas');
+      igual(calcularDesempeno({ ...base, ausentismo_dias: 30, tardanzas_cant: 50 }, cfg).puntaje, 100, 'con muchas faltas igual da 100');
+      igual([computaAusentismo(cfg), computaTardanzas(cfg), computaAusentismo(CONFIG_DEFAULT.mensual)], [false, false, true], 'computa');
     },
   },
 ];

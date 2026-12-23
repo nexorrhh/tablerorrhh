@@ -24,7 +24,7 @@ import { obtenerSeguridadHyS } from '../data/seguridad-hys.js';
 import { campoSeguridadHyS } from '../components/campo-seguridad-hys.js';
 import { labelNivel } from '../components/desempeno-cargar.js';
 import { anioEnEvaluacion, empresasCerradas } from '../data/desempeno-avisos.js';
-import { evaluadorVigente } from '../data/desempeno-reglas.js';
+import { evaluadorVigente, computaAusentismo, computaTardanzas } from '../data/desempeno-reglas.js';
 
 const HDR = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` };
 const HDR_JSON = { ...HDR, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' };
@@ -163,6 +163,9 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
   }
 
   // ── Evaluación anual (F-84) ────────────────────────────────────────────────
+  // Para los puestos donde faltas/llegadas tarde no cuentan: el número se muestra igual, con la aclaración.
+  const notaNoComputa = computa => computa ? '' : '<span class="ev-kpi-nota">No se tiene en cuenta en el puntaje de este puesto</span>';
+
   async function renderFormAnual(p) {
     contenido.innerHTML = '<p class="ev-cargando">Cargando…</p>';
     const tipo = tipoPuesto(p.desc_puesto, mapaClasif);
@@ -197,8 +200,8 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
         <p class="ev-form-sub">Evaluación anual ${anio} · ${TIPO_LABEL[tipo] || tipo} · Legajo #${p.legajo}</p>
 
         <div class="ev-kpis">
-          <div class="ev-kpi"><span class="ev-kpi-num">${ausentismo_dias}</span><span class="ev-kpi-lbl">Días de ausentismo${cerrada ? '' : ' (hasta hoy)'}</span></div>
-          <div class="ev-kpi"><span class="ev-kpi-num">${tardanzas_cant}</span><span class="ev-kpi-lbl">Llegadas tarde / salidas ant.${cerrada ? '' : ' (hasta hoy)'}</span></div>
+          <div class="ev-kpi"><span class="ev-kpi-num">${ausentismo_dias}</span><span class="ev-kpi-lbl">Días de ausentismo${cerrada ? '' : ' (hasta hoy)'}</span>${notaNoComputa(computaAusentismo(cfg))}</div>
+          <div class="ev-kpi"><span class="ev-kpi-num">${tardanzas_cant}</span><span class="ev-kpi-lbl">Llegadas tarde / salidas ant.${cerrada ? '' : ' (hasta hoy)'}</span>${notaNoComputa(computaTardanzas(cfg))}</div>
         </div>
         ${cerrada ? '' : `<p class="ev-nota">Las faltas y llegadas tarde se actualizan solas con lo que registra Tango. Quedan definitivas
           cuando se cargue diciembre completo: ahí la evaluación se cierra con los números finales. Mientras tanto podés
@@ -316,8 +319,8 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
         <p class="ev-form-sub">Evaluación anual ${anio} · ${TIPO_LABEL[tipo] || tipo} · Legajo #${p.legajo}</p>
         <p class="ev-nota ev-nota--cerrada">Esta evaluación ya está cerrada con los números finales del año. Si hay que corregir algo, pedíselo a RRHH.</p>
         <div class="ev-kpis">
-          <div class="ev-kpi"><span class="ev-kpi-num">${ev.ausentismo_dias ?? 0}</span><span class="ev-kpi-lbl">Días de ausentismo</span></div>
-          <div class="ev-kpi"><span class="ev-kpi-num">${ev.tardanzas_cant ?? 0}</span><span class="ev-kpi-lbl">Llegadas tarde / salidas ant.</span></div>
+          <div class="ev-kpi"><span class="ev-kpi-num">${ev.ausentismo_dias ?? 0}</span><span class="ev-kpi-lbl">Días de ausentismo</span>${notaNoComputa(computaAusentismo(cfg))}</div>
+          <div class="ev-kpi"><span class="ev-kpi-num">${ev.tardanzas_cant ?? 0}</span><span class="ev-kpi-lbl">Llegadas tarde / salidas ant.</span>${notaNoComputa(computaTardanzas(cfg))}</div>
         </div>
         <div class="ev-ro">
           ${fila('Evaluación aptitudinal', labelNivel(ev.evaluacion_aptitudinal))}

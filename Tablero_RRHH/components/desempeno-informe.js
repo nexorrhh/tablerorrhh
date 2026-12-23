@@ -135,8 +135,8 @@ function dibujarInformeAnual(pdf, { persona, tipo, anio, datos, cfg = CONFIG_DEF
   const hayEval = datos.evaluacion_aptitudinal != null && datos.evaluacion_operativa != null;
 
   const filas = [
-    ['Ausentismo', `${datos.ausentismo_dias} día(s)`, `${pAus.toFixed(1)} / ${cfg.ausentismo_max}`],
-    ['Llegadas tarde / salidas anticipadas', `${datos.tardanzas_cant}`, `${pTard.toFixed(1)} / ${cfg.tardanzas_max}`],
+    ['Ausentismo', `${datos.ausentismo_dias} día(s)`, cfg.ausentismo_max != null ? `${pAus.toFixed(1)} / ${cfg.ausentismo_max}` : 'No computa'],
+    ['Llegadas tarde / salidas anticipadas', `${datos.tardanzas_cant}`, cfg.tardanzas_max != null ? `${pTard.toFixed(1)} / ${cfg.tardanzas_max}` : 'No computa'],
   ];
   if (cfg.epp_max) {
     filas.push(['Cumplimiento de uso de EPP', labelNivel(datos.epp_nivel), celdaPuntos(datos.epp_nivel, pEpp, cfg.epp_max)]);

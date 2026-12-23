@@ -50,11 +50,17 @@ export function resultadoDe(puntaje) {
   return 'bueno';
 }
 
+// Ausentismo y llegadas tarde también se pueden desactivar por puesto (ausentismo_max /
+// tardanzas_max en null): se siguen mostrando, pero no suman ni restan. Dirección lo definió así
+// para los puestos de Responsable (12/2026); qué puestos lo usan se decide en Por puesto, no acá.
+export const computaAusentismo = cfg => cfg?.ausentismo_max != null;
+export const computaTardanzas  = cfg => cfg?.tardanzas_max != null;
+
 // Fórmula F-84 (ver la explicación completa en components/desempeno-cargar.js). Un aspecto
-// desactivado (epp_max/reprocesos_max en null) no suma ni resta.
+// desactivado (en null) no suma ni resta.
 export function calcularDesempeno({ ausentismo_dias, tardanzas_cant, epp_nivel, reprocesos_nivel, evaluacion_aptitudinal, evaluacion_operativa }, cfg = CONFIG_DEFAULT.quincenal) {
-  const pAus    = Math.max(cfg.ausentismo_max * (1 - ausentismo_dias / cfg.ausentismo_dias_cero), 0);
-  const pTard   = Math.max(cfg.tardanzas_max * (1 - tardanzas_cant / cfg.tardanzas_cant_cero), 0);
+  const pAus    = computaAusentismo(cfg) ? Math.max(cfg.ausentismo_max * (1 - ausentismo_dias / cfg.ausentismo_dias_cero), 0) : 0;
+  const pTard   = computaTardanzas(cfg) ? Math.max(cfg.tardanzas_max * (1 - tardanzas_cant / cfg.tardanzas_cant_cero), 0) : 0;
   const pEpp    = cfg.epp_max ? ((epp_nivel ?? 0) / 100 * cfg.epp_max) : 0;
   const pRepro  = cfg.reprocesos_max ? ((reprocesos_nivel ?? 0) / 100 * cfg.reprocesos_max) : 0;
   const evalProm = (evaluacion_aptitudinal + evaluacion_operativa) / 2;
