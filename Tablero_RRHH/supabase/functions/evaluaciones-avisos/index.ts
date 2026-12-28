@@ -338,7 +338,7 @@ const sumarDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:
 //   prueba:     les corresponde la de período de prueba (ingreso desde 2026) y no la tienen cargada,
 //               aunque ya hayan pasado los 3 meses: sigue pendiente, vencida, hasta que se cargue.
 async function pendientesPorEvaluador(anio: number) {
-  const [todosEvaluadores, puestos, empleados, clasif, excluidos, manual, hechas, hechasPrueba, deBajaPorClave] = await Promise.all([
+  const [todosEvaluadores, puestos, empleados, clasif, excluidos, manual, hechas, hechasPrueba, deBajaPorClave, forzados] = await Promise.all([
     todo(() => sb.from("iso_evaluadores").select("id, nombre, email, legajo, empresa, activo").eq("activo", true).order("nombre")),
     todo(() => sb.from("iso_evaluadores_puestos").select("evaluador_id, desc_puesto").order("evaluador_id")),
     todo(() => sb.from("empleados").select("legajo, empresa, apellido_y_nombre, desc_puesto, activo, fecha_ingreso, creado_en").eq("activo", true).order("id")),
@@ -348,6 +348,9 @@ async function pendientesPorEvaluador(anio: number) {
     todo(() => sb.from("iso_evaluaciones_desempeno").select("legajo, empresa").eq("anio", anio).order("id")),
     todo(() => sb.from("iso_evaluaciones_periodo_prueba").select("legajo, empresa").eq("motivo", "ingreso").order("id")),
     empleadosDeBaja(),
+    // Cambio de función (Configuración → Desempeño): RRHH los marca a mano para período de prueba
+    // aunque tengan antigüedad. Igual que en el Tablero: ese año van a período de prueba, no a anual.
+    todo(() => sb.from("iso_prueba_forzada_manual").select("legajo, empresa, fecha_referencia").order("legajo")),
   ])
   // Un evaluador que Tango dio de baja no recibe avisos: sus puestos quedan para que RRHH los reasigne
   // (el Tablero lo marca en rojo en Configuración → Desempeño → Evaluadores).
@@ -357,6 +360,12 @@ async function pendientesPorEvaluador(anio: number) {
   const setManual = new Set(manual.map((f: any) => `${f.legajo}|${f.empresa}`))
   const setHechas = new Set(hechas.map((f: any) => clave(f.legajo, f.empresa)))
   const setHechasPrueba = new Set(hechasPrueba.map((f: any) => clave(f.legajo, f.empresa)))
+  const forzadoDe = new Map(forzados.map((f: any) => [clave(f.legajo, f.empresa), f]))
+  // Para un cambio de función el plazo se cuenta desde que está en el puesto nuevo, si RRHH lo cargó.
+  const conFechaEfectiva = (p: any) => {
+    const f = forzadoDe.get(clave(p.legajo, p.empresa))
+    return f?.fecha_referencia ? { ...p, fecha_ingreso: f.fecha_referencia } : p
+  }
   const hoy = hoyArgentina()
   const porNombre = (a: any, b: any) => String(a.apellido_y_nombre).localeCompare(String(b.apellido_y_nombre))
 
@@ -364,14 +373,18 @@ async function pendientesPorEvaluador(anio: number) {
     const misPuestos = new Set(puestos.filter((p: any) => p.evaluador_id === ev.id).map((p: any) => normPuesto(p.desc_puesto)))
     const mios = empleados.filter((p: any) => misPuestos.has(normPuesto(p.desc_puesto)))
     const pendientes = mios
+      .filter((p: any) => !forzadoDe.has(clave(p.legajo, p.empresa)))
       .filter((p: any) => corresponde(p, anio, mapaClasif, setManual, setExcluidos))
       .filter((p: any) => !setHechas.has(clave(p.legajo, p.empresa)))
       .sort(porNombre)
     // Período de prueba: vence a los 90 días del ingreso; las más urgentes primero.
     const prueba = mios
-      .filter((p: any) => correspondePrueba(p, hoy, setManual))
+      .filter((p: any) => forzadoDe.has(clave(p.legajo, p.empresa)) || correspondePrueba(p, hoy, setManual))
       .filter((p: any) => !setHechasPrueba.has(clave(p.legajo, p.empresa)))
-      .map((p: any) => ({ ...p, vence: sumarDias(p.fecha_ingreso, VENTANA_DIAS), diasRestantes: VENTANA_DIAS - diasDesdeIngreso(p, hoy) }))
+      .map((p: any) => {
+        const ef = conFechaEfectiva(p)
+        return { ...p, cambioFuncion: forzadoDe.has(clave(p.legajo, p.empresa)), vence: sumarDias(ef.fecha_ingreso, VENTANA_DIAS), diasRestantes: VENTANA_DIAS - diasDesdeIngreso(ef, hoy) }
+      })
       .sort((a: any, b: any) => a.diasRestantes - b.diasRestantes || porNombre(a, b))
     return { ...ev, pendientes, prueba, total: pendientes.length + prueba.length }
   })
@@ -391,7 +404,7 @@ function armarMail(ev: any, anio: number, link: string, prueba: boolean) {
   const seccionPrueba = ev.prueba.length
     ? `<h3 style="color:#1a1a2e;margin:24px 0 4px;font-size:16px">Período de prueba</h3>
        <p style="margin:0">Se evalúa antes de que la persona cumpla <strong>3 meses</strong> desde su ingreso:</p>
-       <ul style="${caja}">${ev.prueba.map((p: any) => persona(p, plazo(p))).join("")}</ul>`
+       <ul style="${caja}">${ev.prueba.map((p: any) => persona(p, (p.cambioFuncion ? ` <span style="color:#2563eb">· cambio de función</span>` : "") + plazo(p))).join("")}</ul>`
     : ""
   const seccionAnual = ev.pendientes.length
     ? `<h3 style="color:#1a1a2e;margin:24px 0 4px;font-size:16px">Evaluación anual ${anio}</h3>

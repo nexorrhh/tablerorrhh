@@ -1,17 +1,22 @@
-// Desempeño → Indicadores.
-// Vista de cumplimiento del ciclo anual de evaluación de desempeño (ISO — PG-6.01): quién
-// corresponde evaluar este año (activos con ≥365 días de antigüedad al 31/12), quién ya está
-// evaluado, quién falta, y la distribución de resultados (Bueno/Regular/Revisión) — el
-// semáforo que hoy arma F-106 a mano.
+// Desempeño (única pantalla del módulo).
+// Visor del ciclo de evaluación de desempeño (ISO — PG-6.01): quién corresponde evaluar, quién ya
+// está evaluado, quién falta y QUIÉN tiene que evaluarlo, más la distribución de resultados — el
+// semáforo que antes se armaba a mano en el F-106.
+// Desde acá NO se evalúa: lo carga cada evaluador desde su link personal (portal de evaluadores,
+// el que le llega en el aviso de los lunes). RRHH solo sigue el avance y descarga los informes.
 
 import { sbTraerTodo, sbTraerTodoCache } from '../data/supabase-rest.js';
 import { htmlError } from './util.js';
-import { obtenerClasificacionPuestos } from '../data/clasificacion-puestos.js';
-import { RESULTADO_LABEL, RESULTADO_COLOR, corresponde, correspondePrueba, aniosDisponiblesDesempeno, PRIMER_ANIO_CON_DATOS_TANGO } from './desempeno-cargar.js';
+import { obtenerClasificacionPuestos, normPuesto } from '../data/clasificacion-puestos.js';
+import { RESULTADO_LABEL, RESULTADO_COLOR, corresponde, correspondePrueba, aniosDisponiblesDesempeno, PRIMER_ANIO_CON_DATOS_TANGO, personaConFechaEfectiva } from './desempeno-cargar.js';
 import { diasDesdeIngreso, VENTANA_DIAS, VENTANA_VISIBLE_DIAS } from './desempeno-prueba.js';
-import { generarInformesAnualesPDF, generarInformesPruebaPDF } from './desempeno-informe.js';
+import { generarInformesAnualesPDF, generarInformesPruebaPDF, generarInformeAnualPDF, generarInformePruebaPDF } from './desempeno-informe.js';
+import { obtenerEvaluadores, obtenerAsignacionesPuestos } from '../data/evaluadores.js';
+import { evaluadorVigente } from '../data/desempeno-reglas.js';
+import { anioEnEvaluacion } from '../data/desempeno-avisos.js';
 import { obtenerConfigDesempeno, obtenerConfigPorPuesto, resolverConfigPersona } from '../data/desempeno-config.js';
 import { obtenerReingresosManualesSet } from '../data/reingresos-manuales.js';
+import { obtenerPruebaForzadaMap } from '../data/prueba-forzada-manual.js';
 import { obtenerPuestosExcluidosDesempeno } from '../data/desempeno-exclusiones.js';
 
 const EMP_LABEL  = { CIMOMET: 'Cimomet', COMOING: 'Co.mo.ing' };
@@ -34,9 +39,11 @@ function destruirGraficoPrueba() {
 export async function renderizarDesempenoIndicadores(contenedor) {
   contenedor.innerHTML = '<p class="plantel__cargando">Cargando…</p>';
 
-  let empleados = [], mapaClasif = new Map(), filasPrueba = [], config = null, manualSet = new Set(), configPorPuesto = new Map(), puestosExcluidos = new Set();
+  let empleados = [], mapaClasif = new Map(), filasPrueba = [], config = null, manualSet = new Set(), configPorPuesto = new Map(), puestosExcluidos = new Set(), forzadosMap = new Map();
+  // Puesto normalizado → nombre del evaluador vigente que lo tiene asignado (o null si nadie).
+  let evaluadorDePuesto = new Map();
   try {
-    const [emp, mc, prueba, cfg, ms, cpp, pe] = await Promise.all([
+    const [emp, mc, prueba, cfg, ms, cpp, pe, fm, evs, asig] = await Promise.all([
       sbTraerTodoCache('empleados?select=legajo,apellido_y_nombre,empresa,desc_puesto,activo,fecha_ingreso,creado_en&order=id.asc'),
       obtenerClasificacionPuestos(),
       sbTraerTodo('iso_evaluaciones_periodo_prueba?motivo=eq.ingreso&select=*&order=id.asc'),
@@ -44,21 +51,34 @@ export async function renderizarDesempenoIndicadores(contenedor) {
       obtenerReingresosManualesSet(),
       obtenerConfigPorPuesto(),
       obtenerPuestosExcluidosDesempeno(),
+      obtenerPruebaForzadaMap(),
+      obtenerEvaluadores(),
+      obtenerAsignacionesPuestos(),
     ]);
     empleados = emp;
+    const porClave = new Map(emp.map(p => [`${Number(p.legajo)}|${p.empresa}`, p]));
+    const vigentes = new Map(evs.filter(ev => evaluadorVigente(ev, porClave)).map(ev => [ev.id, ev.nombre]));
+    asig.forEach(a => { if (vigentes.has(a.evaluador_id)) evaluadorDePuesto.set(normPuesto(a.desc_puesto), vigentes.get(a.evaluador_id)); });
     mapaClasif = mc;
     filasPrueba = prueba;
     config = cfg;
     manualSet = ms;
     configPorPuesto = cpp;
     puestosExcluidos = pe;
+    forzadosMap = fm;
   } catch (e) {
     contenedor.innerHTML = htmlError('Error al cargar el plantel.', e.message);
     return;
   }
 
-  const anioActual = new Date().getFullYear();
-  let anioActivo = anioActual;
+  // Arranca en el año que RRHH fijó para los avisos: así en enero sigue mostrando el año que se
+  // está terminando de evaluar, igual que el portal.
+  let anioActivo = await anioEnEvaluacion(aniosDisponiblesDesempeno()[0]);
+  const evaluadorDe = p => evaluadorDePuesto.get(normPuesto(p.desc_puesto)) || null;
+  const celdaEvaluador = p => evaluadorDe(p)
+    ? eP(evaluadorDe(p))
+    : '<span style="color:#dc2626;font-weight:600">Sin evaluador asignado</span>';
+  const btnPdf = (tipo, p) => `<button type="button" class="pres__btn-ir-carga" style="padding:2px 10px;font-size:0.78rem" data-pdf="${tipo}" data-clave="${p.legajo}|${p.empresa}" title="Descargar el informe de esta evaluación">PDF</button>`;
   const cacheEvals = new Map(); // anio -> filas de iso_evaluaciones_desempeno
 
   contenedor.innerHTML = `
@@ -67,17 +87,25 @@ export async function renderizarDesempenoIndicadores(contenedor) {
         <div class="pres__periodo-bar">
           <label class="pres__periodo-lbl">Año:</label>
           <select class="pres__periodo-sel" id="desem-ind-anio">
-            ${aniosDisponiblesDesempeno().map(a => `<option value="${a}">${a}</option>`).join('')}
+            ${aniosDisponiblesDesempeno().map(a => `<option value="${a}" ${a === anioActivo ? 'selected' : ''}>${a}</option>`).join('')}
           </select>
         </div>
         <button class="pres__btn-ir-carga" id="desem-ind-exportar" type="button">⬇ Exportar a Excel</button>
         <button class="pres__btn-ir-carga" id="desem-ind-informes" type="button">⬇ Descargar informes (PDF)</button>
       </div>
+      <p class="pres__subtitulo" style="margin-bottom:var(--espacio-m)">
+        Las evaluaciones las carga <strong>cada evaluador desde su link personal</strong>, que le llega por mail los lunes con lo que tiene pendiente.
+        Acá se sigue el avance y se descargan los informes; desde el Tablero no se evalúa.
+      </p>
+      <h2 style="margin:0 0 var(--espacio-s)">Pendientes por evaluador</h2>
+      <div id="desem-por-evaluador" style="margin-bottom:var(--espacio-xl)"><div class="pres__loading">Cargando…</div></div>
+
+      <h2 style="margin:0 0 var(--espacio-s)">Evaluación anual (F-84)</h2>
       <div id="desem-ind-contenido"><div class="pres__loading">Cargando…</div></div>
 
       <h2 style="margin:var(--espacio-xl) 0 var(--espacio-s)">Período de prueba (F-101)</h2>
       <p class="pres__subtitulo" style="margin-bottom:var(--espacio-m)">
-        No depende del año — se calcula sobre quién ingresó recientemente, en cualquier momento.
+        No depende del año: es para quien ingresó desde 2026 (antes de cumplir 3 meses) o tuvo un cambio de función.
       </p>
       <button class="pres__btn-ir-carga" id="desem-ind-prueba-informes" type="button" style="margin-bottom:var(--espacio-m)">⬇ Descargar informes (PDF)</button>
       <div id="desem-ind-prueba"><div class="pres__loading">Cargando…</div></div>
@@ -143,7 +171,8 @@ export async function renderizarDesempenoIndicadores(contenedor) {
     const esAnioReferencia = anioActivo < PRIMER_ANIO_CON_DATOS_TANGO;
     const universo    = esAnioReferencia
       ? empleados.filter(p => evalPorClave.has(`${p.legajo}|${p.empresa}`))
-      : empleados.filter(p => corresponde(p, anioActivo, mapaClasif, manualSet, puestosExcluidos));
+      // Un cambio de función (Configuración → Desempeño) ese año va a período de prueba, no a anual.
+      : empleados.filter(p => !forzadosMap.has(`${p.legajo}|${p.empresa}`) && corresponde(p, anioActivo, mapaClasif, manualSet, puestosExcluidos));
     const evaluados  = esAnioReferencia ? universo : universo.filter(p => evalPorClave.has(`${p.legajo}|${p.empresa}`));
     const pendientes = esAnioReferencia ? [] : universo.filter(p => !evalPorClave.has(`${p.legajo}|${p.empresa}`));
     const pct = universo.length ? (evaluados.length / universo.length * 100) : 0;
@@ -152,6 +181,7 @@ export async function renderizarDesempenoIndicadores(contenedor) {
     evaluados.forEach(p => { const f = evalPorClave.get(`${p.legajo}|${p.empresa}`); if (f) conteoResultado[f.resultado]++; });
 
     ultimoResumen = { anio: anioActivo, universo, evaluados, pendientes, evalPorClave };
+    renderPorEvaluador();
 
     contenido.innerHTML = `
       <div class="pres__kpis">
@@ -190,12 +220,13 @@ export async function renderizarDesempenoIndicadores(contenedor) {
           <div class="pres__tabla-wrap" style="max-height:260px;overflow-y:auto">
             ${pendientes.length ? `
             <table class="pres__tabla">
-              <thead><tr><th class="pres__th--leg">Leg.</th><th>Nombre</th><th class="pres__th--dep">Sector</th></tr></thead>
+              <thead><tr><th class="pres__th--leg">Leg.</th><th>Nombre</th><th class="pres__th--dep">Sector</th><th>Evalúa</th></tr></thead>
               <tbody>${pendientes.map(p => `
                 <tr>
                   <td class="pres__td--leg">${p.legajo}</td>
                   <td>${eP(p.apellido_y_nombre)}</td>
                   <td class="pres__td--dep">${eP(p.desc_puesto || '—')}</td>
+                  <td>${celdaEvaluador(p)}</td>
                 </tr>`).join('')}</tbody>
             </table>` : '<p class="pres__vacio-small">No hay nadie pendiente — todos evaluados.</p>'}
           </div>
@@ -213,6 +244,7 @@ export async function renderizarDesempenoIndicadores(contenedor) {
             <th class="pres__th--num">Tipo</th>
             <th class="pres__th--num">Puntaje</th>
             <th>Resultado</th>
+            <th></th>
           </tr></thead>
           <tbody>
             ${evaluados.length ? evaluados.map(p => {
@@ -225,8 +257,9 @@ export async function renderizarDesempenoIndicadores(contenedor) {
                 <td class="pres__td--num">${TIPO_LABEL[f.tipo] || f.tipo}</td>
                 <td class="pres__td--num">${fmtNum(f.puntaje)}</td>
                 <td><span style="color:${RESULTADO_COLOR[f.resultado]};font-weight:600">${RESULTADO_LABEL[f.resultado] || f.resultado}</span></td>
+                <td>${btnPdf('anual', p)}</td>
               </tr>`;
-            }).join('') : `<tr><td colspan="7" class="pres__vacio-small">Todavía nadie evaluado este año.</td></tr>`}
+            }).join('') : `<tr><td colspan="8" class="pres__vacio-small">Todavía nadie evaluado este año.</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -257,18 +290,21 @@ export async function renderizarDesempenoIndicadores(contenedor) {
       if (evalPorClave.has(clave)) return true; // ya evaluado: se sigue mostrando aunque sea reingreso
       // Sin evaluar: cuenta mientras le corresponda (ingresó desde 2026 y no es reingreso), aunque
       // ya hayan pasado los 3 meses: sigue pendiente (vencida) hasta que se cargue.
-      return correspondePrueba(p, hoy, manualSet);
+      return forzadosMap.has(clave) || correspondePrueba(p, hoy, manualSet);
     });
     const evaluados = universo.filter(p => evalPorClave.has(`${p.legajo}|${p.empresa}`));
+    // Un cambio de función cuenta sus días desde que está en el puesto nuevo, no desde el ingreso.
+    const diasDe = p => diasDesdeIngreso(personaConFechaEfectiva(p, forzadosMap), hoy);
     const pendientes = universo.filter(p => !evalPorClave.has(`${p.legajo}|${p.empresa}`))
-      .sort((a, b) => diasDesdeIngreso(b, hoy) - diasDesdeIngreso(a, hoy));
-    const vencidas = pendientes.filter(p => diasDesdeIngreso(p, hoy) > VENTANA_DIAS).length;
+      .sort((a, b) => diasDe(b) - diasDe(a));
+    const vencidas = pendientes.filter(p => diasDe(p) > VENTANA_DIAS).length;
     const pct = universo.length ? (evaluados.length / universo.length * 100) : 0;
 
     const conteoResultado = { bueno: 0, regular: 0, revision: 0 };
     evaluados.forEach(p => { const f = evalPorClave.get(`${p.legajo}|${p.empresa}`); if (f) conteoResultado[f.resultado]++; });
 
     ultimoResumenPrueba = { evaluados, pendientes, evalPorClave };
+    renderPorEvaluador();
 
     contenidoPrueba.innerHTML = `
       <div class="pres__kpis">
@@ -306,14 +342,16 @@ export async function renderizarDesempenoIndicadores(contenedor) {
           <div class="pres__tabla-wrap" style="max-height:260px;overflow-y:auto">
             ${pendientes.length ? `
             <table class="pres__tabla">
-              <thead><tr><th class="pres__th--leg">Leg.</th><th>Nombre</th><th class="pres__th--dep">Sector</th><th class="pres__th--num">Días</th></tr></thead>
+              <thead><tr><th class="pres__th--leg">Leg.</th><th>Nombre</th><th class="pres__th--dep">Sector</th><th>Evalúa</th><th class="pres__th--num">Días</th></tr></thead>
               <tbody>${pendientes.map(p => {
-                const dias = diasDesdeIngreso(p, hoy);
+                const dias = diasDe(p);
+                const cambio = forzadosMap.has(`${p.legajo}|${p.empresa}`);
                 return `
                 <tr>
                   <td class="pres__td--leg">${p.legajo}</td>
-                  <td>${eP(p.apellido_y_nombre)}</td>
+                  <td>${eP(p.apellido_y_nombre)}${cambio ? '<br><span style="color:#2563eb;font-size:0.78rem;font-weight:600">Cambio de función</span>' : ''}</td>
                   <td class="pres__td--dep">${eP(p.desc_puesto || '—')}</td>
+                  <td>${celdaEvaluador(p)}</td>
                   <td class="pres__td--num" style="color:${dias > VENTANA_DIAS ? '#dc2626' : 'inherit'}">${dias}</td>
                 </tr>`;
               }).join('')}</tbody>
@@ -333,6 +371,7 @@ export async function renderizarDesempenoIndicadores(contenedor) {
             <th class="pres__th--num">Presentismo</th>
             <th class="pres__th--num">Puntualidad</th>
             <th class="pres__th--num">Resultado</th>
+            <th></th>
           </tr></thead>
           <tbody>
             ${evaluados.length ? evaluados.map(p => {
@@ -345,8 +384,9 @@ export async function renderizarDesempenoIndicadores(contenedor) {
                 <td class="pres__td--num">${f.presentismo_pct != null ? f.presentismo_pct + '%' : '—'}</td>
                 <td class="pres__td--num">${f.puntualidad_pct != null ? f.puntualidad_pct + '%' : '—'}</td>
                 <td><span style="color:${RESULTADO_COLOR[f.resultado]};font-weight:600">${RESULTADO_LABEL[f.resultado] || f.resultado} (${fmtNum(f.resultado_pct)}%)</span></td>
+                <td>${btnPdf('prueba', p)}</td>
               </tr>`;
-            }).join('') : `<tr><td colspan="7" class="pres__vacio-small">Todavía nadie evaluado.</td></tr>`}
+            }).join('') : `<tr><td colspan="8" class="pres__vacio-small">Todavía nadie evaluado.</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -417,6 +457,51 @@ export async function renderizarDesempenoIndicadores(contenedor) {
 
     XLSX.writeFile(wb, `Desempeno_${anio}.xlsx`);
   }
+
+  // A quién hay que reclamarle: cuántas evaluaciones le faltan a cada evaluador. "Sin evaluador
+  // asignado" va primero porque eso no le llega a nadie en el aviso de los lunes.
+  function renderPorEvaluador() {
+    const cont = contenedor.querySelector('#desem-por-evaluador');
+    const filas = new Map();
+    const sumar = (p, campo) => {
+      const k = evaluadorDe(p) || '';
+      if (!filas.has(k)) filas.set(k, { anual: 0, prueba: 0 });
+      filas.get(k)[campo]++;
+    };
+    (ultimoResumen?.pendientes || []).forEach(p => sumar(p, 'anual'));
+    (ultimoResumenPrueba?.pendientes || []).forEach(p => sumar(p, 'prueba'));
+    if (!filas.size) { cont.innerHTML = '<p class="pres__vacio-small">No hay evaluaciones pendientes.</p>'; return; }
+    const total = f => f.anual + f.prueba;
+    const lista = [...filas.entries()].sort((a, b) =>
+      a[0] === '' ? -1 : b[0] === '' ? 1 : total(b[1]) - total(a[1]) || a[0].localeCompare(b[0]));
+    cont.innerHTML = `
+      <div class="pres__tabla-wrap" style="max-width:720px">
+        <table class="pres__tabla">
+          <thead><tr><th>Evaluador</th><th class="pres__th--num">Anual ${anioActivo}</th><th class="pres__th--num">Período de prueba</th><th class="pres__th--num">Total</th></tr></thead>
+          <tbody>${lista.map(([nombre, f]) => `<tr>
+            <td>${nombre ? eP(nombre) : '<span style="color:#dc2626;font-weight:600">Sin evaluador asignado (asignarlo en Configuración → Desempeño)</span>'}</td>
+            <td class="pres__td--num">${f.anual || '—'}</td>
+            <td class="pres__td--num">${f.prueba || '—'}</td>
+            <td class="pres__td--num" style="font-weight:700">${total(f)}</td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>`;
+  }
+
+  // Informe individual: el mismo PDF que "Descargar informes", pero de una sola persona.
+  contenedor.addEventListener('click', ev => {
+    const btn = ev.target.closest('[data-pdf]');
+    if (!btn) return;
+    const clave = btn.dataset.clave;
+    const persona = empleados.find(p => `${p.legajo}|${p.empresa}` === clave);
+    if (btn.dataset.pdf === 'anual') {
+      const f = ultimoResumen?.evalPorClave.get(clave);
+      if (persona && f) generarInformeAnualPDF({ persona, tipo: f.tipo, anio: anioActivo, datos: f, cfg: resolverConfigPersona(persona, f.tipo, config, configPorPuesto) });
+    } else {
+      const f = ultimoResumenPrueba?.evalPorClave.get(clave);
+      if (persona && f) generarInformePruebaPDF({ persona, datos: f });
+    }
+  });
 
   cargarYRender();
   renderPrueba();

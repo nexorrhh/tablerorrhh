@@ -8157,3 +8157,59 @@ html[data-tema="oscuro"] .desem__pendiente-fila:hover { background: rgba(255,255
   .sabhist__mes { grid-template-columns: 90px 1fr; }
   .sabhist__mes-faltas { grid-column: 2; text-align: left; }
 }
+
+/* ── Chequeo del día: marcas, totales y guardado ─────────────────────────────── */
+.fich__totales { display: flex; flex-wrap: wrap; gap: 10px; margin: var(--espacio-m) 0; }
+.fich__tot { display: flex; flex-direction: column; min-width: 110px; padding: 8px 14px; border-radius: 10px; background: var(--color-fondo-tarjeta); border: 1px solid var(--color-borde); }
+.fich__tot b { font-size: 1.35rem; line-height: 1.2; color: var(--color-texto); font-variant-numeric: tabular-nums; }
+.fich__tot span { font-size: 0.78rem; color: var(--color-texto-sec); }
+.fich__tot--ok b { color: #16a34a; }
+.fich__tot--mal b { color: #dc2626; }
+.fich__tot--aviso b { color: #d97706; }
+.fich__guardar-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: var(--espacio-l); }
+.fich__guardado { font-size: 0.85rem; color: var(--color-texto-sec); }
+.fich__sin-guardar { color: #d97706; font-weight: 600; }
+.fich__alertas { border: 1px solid #fecaca; background: #fef2f2; border-radius: 10px; padding: 12px 16px; margin-bottom: var(--espacio-l); }
+.fich__alertas-txt { margin: 4px 0 8px; font-size: 0.85rem; color: var(--color-texto-sec); }
+.fich__alertas ul { margin: 0; padding-left: 18px; font-size: 0.88rem; }
+.fich__alertas li { margin-bottom: 3px; }
+.fich__sub { margin: var(--espacio-m) 0 6px; font-size: 0.85rem; font-weight: 700; color: var(--color-texto-sec); }
+.fich__chip--vac { background: #e0f2fe; color: #075985; }
+.fich__fila--pend td { background: #fffbeb; }
+.fich__marca, .fich__hora, .fich__motivo { font: inherit; font-size: 0.85rem; padding: 5px 8px; border: 1px solid var(--color-borde); border-radius: 6px; background: var(--color-fondo-tarjeta); color: var(--color-texto); }
+.fich__motivo { width: 100%; min-width: 180px; }
+.fich__marca:focus-visible, .fich__hora:focus-visible, .fich__motivo:focus-visible { outline: 2px solid var(--color-primario); outline-offset: 1px; }
+html[data-tema="oscuro"] .fich__alertas { background: #3b1a1a; border-color: #7f1d1d; }
+html[data-tema="oscuro"] .fich__fila--pend td { background: #3a2e12; }
+html[data-tema="oscuro"] .fich__chip--vac { background: #0c4a6e; color: #bae6fd; }
+
+/* ── Chequeo del día: estado de hoy e historial ─────────────────────────── */
+.chqh { margin: 0 0 20px; }
+.chqh__hoy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 16px;
+  border: 1px solid var(--color-borde); border-radius: 10px; background: var(--color-fondo-tarjeta); font-size: 14px; }
+.chqh__hoy span { color: var(--color-texto-sec); }
+.chqh__hoy--ok { border-color: #86efac; background: #f0fdf4; }
+.chqh__hoy--falta { border-color: #fcd34d; background: #fffbeb; }
+.chqh__hoy .chqh__ver { margin-left: auto; }
+.chqh__ver { padding: 4px 12px; border: 1px solid var(--color-borde); border-radius: 6px; background: var(--color-fondo-tarjeta);
+  color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.chqh__ver:hover { border-color: var(--color-primario); color: var(--color-primario); }
+.chqh__ver:focus-visible { outline: 2px solid var(--color-primario); outline-offset: 2px; }
+.chqh__hist { margin-top: 10px; }
+.chqh__hist summary { cursor: pointer; font-weight: 600; font-size: 14px; padding: 6px 0; }
+.chqh__aviso { color: #b45309; }
+.chqh__tabla td { vertical-align: middle; }
+.chqh__num { text-align: center; font-variant-numeric: tabular-nums; }
+.chqh__tabla td.chqh__num--mal { color: #dc2626; font-weight: 600; }
+.chqh__dia, .chqh__estado { white-space: nowrap; }
+.chqh__tabla td, .chqh__tabla th { padding-top: 6px; padding-bottom: 6px; }
+.chqh__quien { font-size: 12px; color: var(--color-texto-sec); }
+.chqh__estado { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.chqh__estado--ok { background: #dcfce7; color: #166534; }
+.chqh__estado--falta { background: #fef3c7; color: #92400e; }
+.chqh__fila--falta td { background: #fffbeb; }
+.chqh__alerta { font-size: 12px; color: #b91c1c; }
+.chqh__detalle { margin-top: 12px; }
+html[data-tema="oscuro"] .chqh__hoy--ok { background: rgba(34,197,94,.12); border-color: rgba(34,197,94,.4); }
+html[data-tema="oscuro"] .chqh__hoy--falta, html[data-tema="oscuro"] .chqh__fila--falta td { background: rgba(245,158,11,.12); }
+html[data-tema="oscuro"] .chqh__hoy--falta { border-color: rgba(245,158,11,.4); }

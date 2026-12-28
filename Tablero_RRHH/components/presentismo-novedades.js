@@ -10,6 +10,7 @@ import { obtenerClasificacionAusencias, categoriaAusencia } from '../data/clasif
 import { obtenerClasificacionPuestos, tipoPuesto } from '../data/clasificacion-puestos.js';
 import { CODIGOS_EXCLUIDOS_AUSENTISMO } from './presentismo-indicadores.js';
 import { renderizarPresentismoFichadas } from './presentismo-fichadas.js';
+import { vacacionesEntre } from '../data/chequeo-diario.js';
 
 const EMPRESAS  = ['CIMOMET', 'COMOING'];
 const EMP_LABEL = { CIMOMET: 'Cimomet', COMOING: 'Co.mo.ing' };
@@ -105,6 +106,15 @@ export async function renderizarPresentismoNovedades(contenedor) {
   await renderModoTango(modoTangoEl);
 }
 
+// Vacaciones oficiales del rango. Si no se pueden leer, las novedades se muestran igual con lo de
+// Tango solo (no vale la pena dejar la pantalla en blanco por esto).
+function vacacionesOficiales(desde, hasta) {
+  return vacacionesEntre(desde, hasta).catch(e => {
+    console.warn('Novedades: no se pudo leer la planificación de Vacaciones', e);
+    return [];
+  });
+}
+
 // ── Modo "Datos de Tango": lo que ya cargó el parte mensual, navegable día a día ─────────
 async function renderModoTango(contenedor) {
   // Rango de fechas con datos cargados, para no dejar navegar a un día sin sentido.
@@ -130,14 +140,18 @@ async function renderModoTango(contenedor) {
   // para separar "Personal de taller" de "Personal administrativo" (config en Plantel →
   // Parametrización), así el criterio de agrupamiento es consistente en toda la app.
   const empMap = new Map(); // legajo (string) → 'mensual' | 'quincenal' | 'sin_asignar'
+  const empPersona = new Map(); // "legajo|empresa" → nombre, para quien no figura en el parte de Tango
   let mapaAusencias = new Map();
   try {
     const [empleados, mapaClasif, mapaAus] = await Promise.all([
-      sbTraerTodoCache('empleados?select=legajo,desc_puesto&order=id.asc'),
+      sbTraerTodoCache('empleados?select=legajo,empresa,apellido,nombre,apellido_y_nombre,desc_puesto&order=id.asc'),
       obtenerClasificacionPuestos(),
       obtenerClasificacionAusencias(),
     ]);
-    empleados.forEach(e => empMap.set(String(e.legajo), tipoPuesto(e.desc_puesto, mapaClasif)));
+    empleados.forEach(e => {
+      empMap.set(String(e.legajo), tipoPuesto(e.desc_puesto, mapaClasif));
+      empPersona.set(`${Number(e.legajo)}|${e.empresa}`, { apellido: e.apellido || e.apellido_y_nombre, nombre: e.apellido ? e.nombre : '', departamento: null });
+    });
     mapaAusencias = mapaAus;
   } catch (e) {
     // Fallback intencional: sin plantel las novedades se muestran igual, solo que todos
@@ -280,12 +294,13 @@ async function renderModoTango(contenedor) {
     if (!datos) {
       try {
         const periodo = periodoDe(diaActual);
-        const [tardanzas, detalle, roster] = await Promise.all([
+        const [tardanzas, detalle, roster, vacPlan] = await Promise.all([
           sbTraerTodo(`rrhh_tardanzas_salidas?fecha=eq.${diaActual}&select=legajo,empresa,tipo,minutos,codigo_justificacion,descripcion_justificacion&order=id.asc`),
           sbTraerTodo(`rrhh_horas_detalle?fecha=eq.${diaActual}&select=legajo,empresa,tipo_hora,hs_trabajadas,hs_reales,hs_esperadas&order=id.asc`),
           sbTraerTodoCache(`rrhh_horas_mensual?periodo=eq.${periodo}&select=legajo,empresa,apellido,nombre,departamento,condicion&order=id.asc`),
+          vacacionesOficiales(diaActual, diaActual),
         ]);
-        datos = { tardanzas, detalle, roster };
+        datos = { tardanzas, detalle, roster, fecha: diaActual, vacPlan };
         cacheDia.set(diaActual, datos);
       } catch (e) {
         // No se cachea: al volver a este día se reintenta.
@@ -299,7 +314,7 @@ async function renderModoTango(contenedor) {
   function render(datosArg) {
     const datos = datosArg || cacheDia.get(diaActual);
     if (!datos) return;
-    contenido.innerHTML = construirNovedades(datos, filtroEmpresa, mapaAusencias, empMap);
+    contenido.innerHTML = construirNovedades(datos, filtroEmpresa, mapaAusencias, empMap, empPersona);
   }
 
   // ── Vista Semana: lunes a viernes de la semana de `semanaActual` (los sábados se manejan
@@ -316,16 +331,17 @@ async function renderModoTango(contenedor) {
       try {
         const periodos = [...new Set([periodoDe(lunes), periodoDe(viernes)])];
         // Paginado completo: una semana de rrhh_horas_detalle supera fácil las 1000 filas.
-        const [tardanzas, detalle, roster] = await Promise.all([
+        const [tardanzas, detalle, roster, vacPlan] = await Promise.all([
           sbTraerTodo(`rrhh_tardanzas_salidas?fecha=gte.${lunes}&fecha=lte.${viernes}&select=fecha,legajo,empresa,tipo,minutos,codigo_justificacion,descripcion_justificacion&order=id.asc`),
           sbTraerTodo(`rrhh_horas_detalle?fecha=gte.${lunes}&fecha=lte.${viernes}&select=fecha,legajo,empresa,tipo_hora,hs_trabajadas,hs_reales,hs_esperadas&order=id.asc`),
           sbTraerTodoCache(`rrhh_horas_mensual?periodo=in.(${periodos.join(',')})&select=legajo,empresa,apellido,nombre,departamento,condicion&order=id.asc`),
+          vacacionesOficiales(lunes, viernes),
         ]);
         const porFecha = new Map();
         for (let f = lunes; f <= viernes; f = sumarDias(f, 1)) porFecha.set(f, { fecha: f, tardanzas: [], detalle: [] });
         tardanzas.forEach(t => porFecha.get(t.fecha)?.tardanzas.push(t));
         detalle.forEach(d => porFecha.get(d.fecha)?.detalle.push(d));
-        datos = { dias: [...porFecha.values()], roster };
+        datos = { dias: [...porFecha.values()], roster, vacPlan };
         cacheSemana.set(lunes, datos);
       } catch (e) {
         // No se cachea: al volver a esta semana se reintenta.
@@ -339,7 +355,7 @@ async function renderModoTango(contenedor) {
   function renderSemana(datosArg) {
     const datos = datosArg || cacheSemana.get(semanaActual);
     if (!datos) return;
-    contenido.innerHTML = construirResumenSemanal(datos, filtroEmpresa, mapaAusencias, empMap);
+    contenido.innerHTML = construirResumenSemanal(datos, filtroEmpresa, mapaAusencias, empMap, empPersona);
     contenido.querySelectorAll('[data-toggle-dia]').forEach(btn => {
       btn.addEventListener('click', () => {
         const panel = contenido.querySelector(`#nov-sem-dia-${btn.dataset.toggleDia}`);
@@ -360,7 +376,7 @@ const GRUPO_COLOR = { quincenal: 'var(--color-primario)', mensual: '#0d9488', si
 
 // ── Lógica de armado de las novedades de un día (se reusa tal cual para la vista Semana,
 // tanto para las tarjetas resumen como para el detalle día por día) ─────────────────────
-function calcularGrupos({ tardanzas, detalle, roster }, filtroEmpresa, mapaAusencias, empMap) {
+function calcularGrupos({ tardanzas, detalle, roster, fecha, vacPlan }, filtroEmpresa, mapaAusencias, empMap, empPersona) {
   // roster: legajo+empresa → persona. Si un legajo existe en las dos empresas ese mes,
   // no se puede resolver "a ciegas" la empresa de una fila vieja sin empresa propia —
   // en ese caso la fila queda fuera en vez de arriesgar atribuirla a la persona equivocada.
@@ -438,6 +454,23 @@ function calcularGrupos({ tardanzas, detalle, roster }, filtroEmpresa, mapaAusen
     faltas.push({ legajo: a.legajo, empresa: a.empresa, persona: a.persona, grupo: a.grupo, categoria: 'sin_clasificar', desc: null, sinEvento: true });
   }
 
+  // Vacaciones de la planificación oficial (módulo Vacaciones). Tango no siempre deja rastro del
+  // día de vacaciones: a los quincenales en general no les manda nada (ni evento ni horas), y sin
+  // esto no aparecían. Solo cuenta días hábiles con datos de Tango ya cargados, y si la persona no
+  // trabajó ese día (si vino, no está de vacaciones aunque lo diga la planificación).
+  const finDeSemana = fecha && [0, 6].includes(new Date(`${fecha}T12:00:00Z`).getUTCDay());
+  if (fecha && !finDeSemana && detalle.length && vacPlan?.length) {
+    const yaListados = new Set([...licencias, ...faltas].map(f => `${f.legajo}|${f.empresa}`));
+    vacPlan.filter(v => v.desde <= fecha && v.hasta >= fecha).forEach(v => {
+      const legajo = Number(v.legajo), key = `${legajo}|${v.empresa}`;
+      if (!pasaFiltro(v.empresa) || yaListados.has(key)) return;
+      if ((acumPorPersona.get(key)?.reales || 0) > 0.01) return;
+      yaListados.add(key);
+      const persona = rosterMap.get(key) || empPersona?.get(key) || null;
+      licencias.push({ legajo, empresa: v.empresa, persona, grupo: empMap.get(String(legajo)) || 'sin_asignar', codigo: 'VACACION', dePlanificacion: true });
+    });
+  }
+
   const horasExtra = [...acumPorPersona.values()]
     .filter(a => a.ext50 + a.ext100 > 0.01)
     .sort((a, b) => (b.ext50 + b.ext100) - (a.ext50 + a.ext100));
@@ -472,17 +505,17 @@ function renderGrupos(calc, filtroEmpresa) {
   })).join('');
 }
 
-function construirNovedades(datos, filtroEmpresa, mapaAusencias, empMap) {
-  return renderGrupos(calcularGrupos(datos, filtroEmpresa, mapaAusencias, empMap), filtroEmpresa);
+function construirNovedades(datos, filtroEmpresa, mapaAusencias, empMap, empPersona) {
+  return renderGrupos(calcularGrupos(datos, filtroEmpresa, mapaAusencias, empMap, empPersona), filtroEmpresa);
 }
 
 // ── Vista Semana: tarjetas con el total de lunes a viernes + detalle día por día ───────────
 // (cada día reusa calcularGrupos/renderGrupos, así el resumen nunca puede desincronizarse
 // de lo que se ve en la vista Día para esa misma fecha).
-function construirResumenSemanal({ dias, roster }, filtroEmpresa, mapaAusencias, empMap) {
+function construirResumenSemanal({ dias, roster, vacPlan }, filtroEmpresa, mapaAusencias, empMap, empPersona) {
   const diasCalc = dias.map(d => ({
     fecha: d.fecha,
-    calc: calcularGrupos({ tardanzas: d.tardanzas, detalle: d.detalle, roster }, filtroEmpresa, mapaAusencias, empMap),
+    calc: calcularGrupos({ tardanzas: d.tardanzas, detalle: d.detalle, roster, fecha: d.fecha, vacPlan }, filtroEmpresa, mapaAusencias, empMap, empPersona),
   }));
 
   const hayAlgo = diasCalc.some(d => d.calc.hayAlgo);
@@ -575,7 +608,7 @@ function bloqueGrupo(grupo, { tarde, temprano, faltas, horasExtra, licencias }) 
         ${a.ext100 > 0 ? `<span class="nov__valor" style="color:#7c3aed">${fmtHs(a.ext100)} al 100%</span>` : ''}
       `)))}
 
-      ${seccion('Vacaciones / viaje', licencias.length, licencias.map(f => filaPersona(f, `<span class="nov__tag">${f.codigo === 'VACACION' ? 'Vacaciones' : 'Viaje laboral'}</span>`)))}
+      ${seccion('Vacaciones / viaje', licencias.length, licencias.map(f => filaPersona(f, `<span class="nov__tag">${f.codigo === 'VACACION' ? 'Vacaciones' : 'Viaje laboral'}</span>${f.dePlanificacion ? '<span class="nov__detalle-txt">Según el módulo Vacaciones (Tango no lo registró)</span>' : ''}`)))}
     </div>
   `;
 }

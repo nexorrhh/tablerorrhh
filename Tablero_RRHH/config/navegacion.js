@@ -156,8 +156,8 @@ export const navegacion = [
     orden: 5.5,
     categoria: 'rrhh',
     submodulos: [
-      { id: 'evaluaciones', titulo: 'Evaluaciones',     tipo: 'desem-evaluaciones' },
-      { id: 'indicadores',  titulo: 'Indicadores',       tipo: 'desem-indicadores' },
+      // Solo seguimiento: las evaluaciones las carga cada evaluador desde su link (portal de evaluadores).
+      { id: 'seguimiento',  titulo: 'Seguimiento',       tipo: 'desem-indicadores' },
     ],
   },
   {

@@ -15,6 +15,22 @@ export const aprobadorActualizaciones = 'Angulo, Valentin Eduardo';
 
 export const actualizaciones = [
   {
+    version: '1.17',
+    fecha: '2026-12-28',
+    titulo: 'Desempeño solo de seguimiento y chequeo del día con registro',
+    cambios: [
+      { modulo: 'Horas y Presentismo', texto: 'Novedades → Chequeo del día: a quien no fichó se le marca si vino igual (con la hora), si faltó o si no le correspondía venir, y el chequeo se guarda por día para el informe de ausentismo. Si se vuelve a subir el archivo del mismo día, lo marcado se mantiene. Se guarda recién cuando todos los que no ficharon están marcados (y los que vinieron sin fichar tienen la hora).' },
+      { modulo: 'Horas y Presentismo', texto: 'Chequeo del día: arriba se ve si el chequeo de hoy ya se cargó, y el historial de los últimos 15 días hábiles con los días sin cargar. Con "Ver" se abre el detalle de quiénes vinieron, quiénes faltaron, a quiénes no les correspondía y quiénes estaban de vacaciones.' },
+      { modulo: 'Horas y Presentismo', texto: 'El chequeo del día toma las vacaciones de la planificación oficial: quien está de vacaciones no se espera ese día, y si fichó igual aparece en un recuadro "Para revisar".' },
+      { modulo: 'Horas y Presentismo', texto: 'Novedades → Datos de Tango: "Vacaciones / viaje" ahora también cuenta a quienes están de vacaciones según la planificación oficial. A los quincenales Tango no les registra el día de vacaciones, así que antes no aparecían. Si la persona trabajó ese día, no se la cuenta.' },
+      { modulo: 'Desempeño', texto: 'Desempeño quedó en una sola pantalla de seguimiento: desde el Tablero ya no se carga ninguna evaluación. Las carga cada evaluador desde el link personal que le llega por mail.' },
+      { modulo: 'Desempeño', texto: 'Nuevo cuadro "Pendientes por evaluador" con cuántas evaluaciones anuales y de período de prueba le faltan a cada uno, y quién no tiene evaluador asignado. Las listas de pendientes muestran quién tiene que evaluar a cada persona.' },
+      { modulo: 'Desempeño', texto: 'Cada evaluación ya cargada tiene su botón para descargar el informe en PDF.' },
+      { modulo: 'Desempeño', texto: 'Quien está marcado con cambio de función (Configuración → Desempeño) ahora le aparece a su evaluador en el portal como "Período de prueba pendiente (cambio de función)" y ya no como evaluación anual. Los plazos, el presentismo y la puntualidad se cuentan desde la fecha del puesto nuevo.' },
+      { modulo: 'Desempeño', texto: 'El aviso de los lunes y los indicadores de Desempeño también lo cuentan como período de prueba.' },
+    ],
+  },
+  {
     version: '1.16',
     fecha: '2026-12-23',
     titulo: 'Sábados: historial de cada persona',

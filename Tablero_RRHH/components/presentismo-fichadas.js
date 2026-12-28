@@ -1,19 +1,27 @@
-// Horas y Presentismo → Fichadas del día.
+// Horas y Presentismo → Novedades → Chequeo del día.
 // Lee el archivo de fichadas que se baja del reloj biométrico (.txt, formato
-// "Nombre,Apellido;legajoReloj;DD/MM/AAAA;HH:MM", una línea por marcación) y arma al
-// instante un informe de quién llegó, a qué hora entró y quién todavía no fichó — para
-// que RRHH pueda revisarlo a media mañana y citar a los que llegaron tarde.
-//
-// A propósito NO se guarda nada en Supabase: es una foto del momento, se rearma cada vez
-// que se sube el archivo y no queda historial. El seguimiento de tardanzas repetidas en
-// el tiempo ya lo cubre "Ficha individual" / "Por persona" con los datos que vienen de Tango.
+// "Nombre,Apellido;legajoReloj;DD/MM/AAAA;HH:MM", una línea por marcación) y arma el chequeo del
+// día: quién fichó y a qué hora, quién está de vacaciones (planificación oficial de Vacaciones) y
+// quién no fichó. Para los que no ficharon, RRHH marca si vino igual (y a qué hora), si faltó o si
+// no le correspondía venir. Eso se guarda por día (rrhh_chequeo_diario) y es la base del informe
+// de ausentismo diario. Si se vuelve a subir el archivo del mismo día, lo marcado se conserva.
 
 import { sbTraerTodoCache } from '../data/supabase-rest.js';
 import { obtenerClasificacionPuestos, tipoPuesto } from '../data/clasificacion-puestos.js';
 import { obtenerExentosFichada } from '../data/fichadas-exentos.js';
+import { obtenerChequeo, guardarChequeo, vacacionesDelDia, ChequeoNoInstalado } from '../data/chequeo-diario.js';
+import { obtenerUsuario } from '../data/usuario-activo.js';
+import { montarHistorialChequeos } from './chequeo-historial.js';
 
 const TIPO_LABEL   = { quincenal: 'Quincenales — Personal de taller', mensual: 'Mensuales — Personal administrativo' };
 const ESTADO_LABEL = { a_tiempo: 'A tiempo', tarde: 'Tarde', sin_fichar: 'No fichó' };
+// Lo que RRHH marca para quien no fichó. Las claves son los estados que se guardan.
+const MARCAS = [
+  ['sin_revisar',    'Sin revisar'],
+  ['vino',           'Vino sin fichar'],
+  ['falto',          'Faltó'],
+  ['no_corresponde', 'No le correspondía venir'],
+];
 const UMBRAL_KEY    = { quincenal: 'rrhh_fichadas_umbral_quincenal', mensual: 'rrhh_fichadas_umbral_mensual' };
 const UMBRAL_DEFAULT = { quincenal: '07:00', mensual: '08:00' };
 
@@ -121,7 +129,8 @@ function matchearPersona(ev, indices) {
 }
 
 // ── Armado del informe ──────────────────────────────────────────────────────────
-function construirInforme(primeras, empleadosActivos, mapaClasif, indices, umbrales) {
+// `vacaciones`: Map "legajo|empresa" -> { desde, hasta } de quienes están de vacaciones ese día.
+function construirInforme(primeras, empleadosActivos, mapaClasif, indices, umbrales, vacaciones) {
   const entradaPorClave = new Map(); // "legajo|empresa" -> { hora }
   const sinIdentificar = [];
   primeras.forEach(ev => {
@@ -140,9 +149,11 @@ function construirInforme(primeras, empleadosActivos, mapaClasif, indices, umbra
   empleadosActivos.forEach(emp => {
     const tipo = tipoPuesto(emp.desc_puesto, mapaClasif);
     if (tipo !== 'quincenal' && tipo !== 'mensual') return; // sin clasificar: fuera de este informe
-    const reg = entradaPorClave.get(`${emp.legajo}|${emp.empresa}`);
+    const clave = `${emp.legajo}|${emp.empresa}`;
+    const reg = entradaPorClave.get(clave);
     const estado = !reg ? 'sin_fichar' : reg.hora > umbrales[tipo] ? 'tarde' : 'a_tiempo';
-    grupos[tipo].push({ ...emp, hora: reg ? reg.hora : null, estado });
+    const vac = vacaciones.get(`${Number(emp.legajo)}|${emp.empresa}`) || null;
+    grupos[tipo].push({ ...emp, clave, tipo, hora: reg ? reg.hora : null, estado, vac });
   });
 
   const orden = { tarde: 0, a_tiempo: 1, sin_fichar: 2 };
@@ -154,6 +165,8 @@ function construirInforme(primeras, empleadosActivos, mapaClasif, indices, umbra
 
   return { grupos, sinIdentificar };
 }
+
+const fmtCorta = iso => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '';
 
 export async function renderizarPresentismoFichadas(contenedor) {
   contenedor.innerHTML = '<p class="plantel__cargando">Cargando plantel…</p>';
@@ -183,17 +196,29 @@ export async function renderizarPresentismoFichadas(contenedor) {
   const indices = construirIndices(empleados);
   let umbrales = leerUmbrales();
   let ultimoResultado = null; // { primeras, fecha } — para recalcular sin releer el archivo
+  let vacaciones = new Map();
+  let avisoVacaciones = '';
+  // Lo que RRHH marcó para quien no fichó: "legajo|empresa" -> { estado, hora, motivo }.
+  let marcas = new Map();
+  let avisoGuardado = '';   // texto de estado del guardado (o por qué no se puede guardar)
+  let sePuedeGuardar = true;
+  let cambiosSinGuardar = false;
+  let personasDelDia = [];  // última lista armada, para guardar y para los totales
 
   contenedor.innerHTML = `
     <div class="pres__carga-wrap">
       <div class="pres__carga-cabecera">
-        <h2 class="pres__titulo">Fichadas del día</h2>
+        <h2 class="pres__titulo">Chequeo del día</h2>
         <p class="pres__subtitulo">
-          Subí el archivo de fichadas que baja del reloj (.txt) y arma al instante quién llegó,
-          a qué hora, y quién todavía no fichó — pensado para el chequeo de media mañana.
-          No se guarda nada acá: es una foto del momento, se rearma cada vez que subís el archivo.
+          Subí el archivo de fichadas que baja del reloj (.txt). Se arma quién llegó y a qué hora,
+          quién está de vacaciones y quién no fichó. A los que no ficharon marcales si vinieron igual
+          (con la hora), si faltaron o si no les correspondía venir, y guardá el chequeo: queda
+          registrado por día para el informe de ausentismo. Se guarda recién cuando están todos
+          marcados. Si volvés a subir el archivo del mismo día, lo que ya marcaste se mantiene.
         </p>
       </div>
+
+      <div id="fich-historial" class="chqh"><p class="plantel__cargando">Revisando los chequeos guardados…</p></div>
 
       <div class="pres__carga-zona" id="fich-zona">
         <input type="file" id="fich-file" accept=".txt" class="pres__file-input">
@@ -216,6 +241,7 @@ export async function renderizarPresentismoFichadas(contenedor) {
   const zonaDiv    = contenedor.querySelector('#fich-zona');
   const estadoDiv  = contenedor.querySelector('#fich-estado');
   const informeDiv = contenedor.querySelector('#fich-informe');
+  const historial  = montarHistorialChequeos(contenedor.querySelector('#fich-historial'));
 
   zonaDiv.addEventListener('dragover',  e => { e.preventDefault(); zonaDiv.classList.add('pres__carga-zona--drag'); });
   zonaDiv.addEventListener('dragleave', () => zonaDiv.classList.remove('pres__carga-zona--drag'));
@@ -232,12 +258,13 @@ export async function renderizarPresentismoFichadas(contenedor) {
     estadoDiv.innerHTML = '<div class="pres__leyendo">Leyendo archivo...</div>';
     informeDiv.innerHTML = '';
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const eventos = parsearFichadas(String(reader.result));
         const fecha = fechaPredominante(eventos);
         const primeras = primerasFichadas(eventos, fecha);
         ultimoResultado = { primeras, fecha };
+        await cargarDatosDelDia(fecha);
         estadoDiv.style.display = 'none';
         renderInforme();
       } catch (err) {
@@ -250,6 +277,35 @@ export async function renderizarPresentismoFichadas(contenedor) {
     reader.readAsText(file, 'utf-8');
   }
 
+  // Vacaciones de ese día y lo que ya se había guardado del chequeo (si se había hecho).
+  async function cargarDatosDelDia(fecha) {
+    const [vac, guardado] = await Promise.all([
+      vacacionesDelDia(fecha).then(v => ({ v }), e => ({ e })),
+      obtenerChequeo(fecha).then(g => ({ g }), e => ({ e })),
+    ]);
+    vacaciones = vac.v || new Map();
+    avisoVacaciones = vac.e ? `No se pudieron leer las vacaciones (${eP(vac.e.message)}): nadie figura de vacaciones.` : '';
+    marcas = new Map();
+    cambiosSinGuardar = false;
+    if (guardado.e) {
+      sePuedeGuardar = false;
+      avisoGuardado = guardado.e instanceof ChequeoNoInstalado
+        ? guardado.e.message
+        : `No se pudo leer lo guardado de este día: ${eP(guardado.e.message)}`;
+      return;
+    }
+    sePuedeGuardar = true;
+    const filas = guardado.g;
+    filas.filter(f => !f.ficho && ['vino', 'falto', 'no_corresponde', 'sin_revisar'].includes(f.estado))
+      .forEach(f => marcas.set(`${f.legajo}|${f.empresa}`, {
+        estado: f.estado, hora: f.hora_llegada ? String(f.hora_llegada).slice(0, 5) : '', motivo: f.motivo || '',
+      }));
+    const ultima = filas.reduce((m, f) => (!m || f.actualizado_en > m.actualizado_en ? f : m), null);
+    avisoGuardado = ultima
+      ? `Chequeo de este día guardado el ${new Date(ultima.actualizado_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}${ultima.revisado_por ? ` por ${eP(ultima.revisado_por)}` : ''}. Lo marcado se recuperó.`
+      : 'Este día todavía no se guardó.';
+  }
+
   function fmtFechaLarga(iso) {
     const [aaaa, mm, dd] = iso.split('-');
     const d = new Date(`${iso}T00:00:00`);
@@ -257,19 +313,106 @@ export async function renderizarPresentismoFichadas(contenedor) {
     return `${dias[d.getDay()]} ${dd}/${mm}/${aaaa}`;
   }
 
+  const marcaDe = p => marcas.get(p.clave) || { estado: 'sin_revisar', hora: '', motivo: '' };
+
+  // Cómo queda cada persona para el informe del día.
+  function estadoFinal(p) {
+    if (p.hora) return 'vino';                // fichó (aunque figure de vacaciones: va como alerta)
+    if (p.vac) return 'vacaciones';
+    return marcaDe(p).estado;
+  }
+
+  function totales() {
+    const t = { esperados: 0, vino: 0, falto: 0, no_corresponde: 0, sin_revisar: 0, vacaciones: 0, alertas: 0 };
+    personasDelDia.forEach(p => {
+      const e = estadoFinal(p);
+      t[e]++;
+      if (e !== 'vacaciones') t.esperados++;
+      if (p.hora && p.vac) t.alertas++;
+    });
+    return t;
+  }
+
+  function htmlTotales() {
+    const t = totales();
+    const item = (n, txt, cls = '') => `<div class="fich__tot ${cls}"><b>${n}</b><span>${txt}</span></div>`;
+    return `
+      ${item(t.esperados, 'tenían que venir')}
+      ${item(t.vino, 'vinieron', 'fich__tot--ok')}
+      ${item(t.falto, 'faltaron', 'fich__tot--mal')}
+      ${item(t.no_corresponde, 'no les correspondía')}
+      ${item(t.sin_revisar, 'sin revisar', t.sin_revisar ? 'fich__tot--aviso' : '')}
+      ${item(t.vacaciones, 'de vacaciones')}
+      ${t.alertas ? item(t.alertas, 'para revisar', 'fich__tot--mal') : ''}`;
+  }
+
+  // El chequeo se guarda completo o no se guarda: un día con gente sin marcar no sirve para el
+  // informe de ausentismo (no se sabe si faltó o vino).
+  function pendientesDeMarcar() {
+    let sinMarcar = 0, sinHora = 0;
+    personasDelDia.forEach(p => {
+      if (p.hora || p.vac) return;
+      const m = marcaDe(p);
+      if (m.estado === 'sin_revisar') sinMarcar++;
+      else if (m.estado === 'vino' && !m.hora) sinHora++;
+    });
+    return { sinMarcar, sinHora };
+  }
+
+  function textoPendientes({ sinMarcar, sinHora }) {
+    const partes = [];
+    if (sinMarcar) partes.push(`falta${sinMarcar === 1 ? '' : 'n'} marcar ${sinMarcar} persona${sinMarcar === 1 ? '' : 's'} que no ${sinMarcar === 1 ? 'fichó' : 'ficharon'}`);
+    if (sinHora) partes.push(`falta la hora de llegada de ${sinHora} que ${sinHora === 1 ? 'vino' : 'vinieron'} sin fichar`);
+    return partes.length ? `Para guardar, ${partes.join(' y ')}.` : '';
+  }
+
+  function refrescarGuardar() {
+    const btn = informeDiv.querySelector('#fich-guardar');
+    const est = informeDiv.querySelector('#fich-guardado');
+    if (!btn || !est || !sePuedeGuardar) return;
+    const falta = textoPendientes(pendientesDeMarcar());
+    btn.disabled = !!falta;
+    if (falta) est.innerHTML = `<span class="fich__sin-guardar">${falta}</span>`;
+    else if (cambiosSinGuardar) est.innerHTML = '<span class="fich__sin-guardar">Hay cambios sin guardar.</span>';
+    else est.textContent = avisoGuardado;
+  }
+
+  function refrescarTotales() {
+    const cont = informeDiv.querySelector('#fich-totales');
+    if (cont) cont.innerHTML = htmlTotales();
+    refrescarGuardar();
+  }
+
   function renderInforme() {
     if (!ultimoResultado) return;
     const { primeras, fecha } = ultimoResultado;
-    const { grupos, sinIdentificar } = construirInforme(primeras, empleadosActivos, mapaClasif, indices, umbrales);
+    const { grupos, sinIdentificar } = construirInforme(primeras, empleadosActivos, mapaClasif, indices, umbrales, vacaciones);
+    personasDelDia = [...grupos.quincenal, ...grupos.mensual];
+    const alertas = personasDelDia.filter(p => p.hora && p.vac);
 
     informeDiv.innerHTML = `
       <div class="fich__resumen-top">
-        <div class="fich__fecha">Fichadas del <strong>${eP(fmtFechaLarga(fecha))}</strong></div>
+        <div class="fich__fecha">Chequeo del <strong>${eP(fmtFechaLarga(fecha))}</strong></div>
         <div class="fich__umbrales">
           <label>Límite quincenales <input type="time" id="fich-umbral-quincenal" value="${umbrales.quincenal}"></label>
           <label>Límite mensuales <input type="time" id="fich-umbral-mensual" value="${umbrales.mensual}"></label>
         </div>
       </div>
+
+      <div class="fich__totales" id="fich-totales">${htmlTotales()}</div>
+      <div class="fich__guardar-bar">
+        <button type="button" class="pres__btn-ir-carga" id="fich-guardar" ${sePuedeGuardar ? '' : 'disabled'}>Guardar chequeo del día</button>
+        <span id="fich-guardado" class="fich__guardado">${avisoGuardado}</span>
+      </div>
+      ${avisoVacaciones ? `<div class="pres__msg-error">${avisoVacaciones}</div>` : ''}
+
+      ${alertas.length ? `
+        <div class="fich__alertas">
+          <h3 class="fich__grupo-tit">Para revisar: fichó estando de vacaciones (${alertas.length})</h3>
+          <p class="fich__alertas-txt">Figuran de vacaciones en la planificación oficial pero ficharon. Se cuentan como que vinieron;
+          si vinieron a trabajar, corregí sus vacaciones en el módulo Vacaciones.</p>
+          <ul>${alertas.map(p => `<li><strong>${eP(p.apellido_y_nombre)}</strong> (leg. ${p.legajo}) — vacaciones del ${fmtCorta(p.vac.desde)} al ${fmtCorta(p.vac.hasta)}, fichó a las ${p.hora}</li>`).join('')}</ul>
+        </div>` : ''}
 
       ${seccionGrupo('quincenal', grupos.quincenal)}
       ${seccionGrupo('mensual', grupos.mensual)}
@@ -293,36 +436,145 @@ export async function renderizarPresentismoFichadas(contenedor) {
       guardarUmbral('mensual', umbrales.mensual);
       renderInforme();
     });
+    informeDiv.querySelector('#fich-guardar').addEventListener('click', guardar);
+    refrescarGuardar();
+  }
+
+  // Marcas de quien no fichó: se actualizan en el lugar (sin rearmar todo) para no perder el
+  // foco mientras se escribe la hora o el motivo.
+  informeDiv.addEventListener('change', manejarMarca);
+  informeDiv.addEventListener('input', manejarMarca);
+  function manejarMarca(ev) {
+    const fila = ev.target.closest('tr[data-clave]');
+    if (!fila || !ev.target.matches('.fich__marca, .fich__hora, .fich__motivo')) return;
+    const clave = fila.dataset.clave;
+    const m = { ...(marcas.get(clave) || { estado: 'sin_revisar', hora: '', motivo: '' }) };
+    if (ev.target.matches('.fich__marca')) m.estado = ev.target.value;
+    if (ev.target.matches('.fich__hora')) m.hora = ev.target.value;
+    if (ev.target.matches('.fich__motivo')) m.motivo = ev.target.value;
+    marcas.set(clave, m);
+    fila.querySelector('.fich__hora').hidden = m.estado !== 'vino';
+    fila.querySelector('.fich__motivo').hidden = m.estado !== 'no_corresponde' && m.estado !== 'falto';
+    fila.querySelector('.fich__motivo').placeholder = m.estado === 'falto' ? 'Observación (opcional)' : 'Motivo: licencia, ART, franco…';
+    fila.classList.toggle('fich__fila--pend', m.estado === 'sin_revisar');
+    cambiosSinGuardar = true;
+    refrescarTotales();
+  }
+
+  async function guardar() {
+    const btn = informeDiv.querySelector('#fich-guardar');
+    const est = informeDiv.querySelector('#fich-guardado');
+    const { fecha } = ultimoResultado;
+    const falta = textoPendientes(pendientesDeMarcar());
+    if (falta) { est.innerHTML = `<span class="fich__sin-guardar">${falta}</span>`; return; }
+    const por = obtenerUsuario()?.nombre || null;
+    const filas = personasDelDia.map(p => {
+      const estado = estadoFinal(p);
+      const m = marcaDe(p);
+      const hora = p.hora || (estado === 'vino' && m.hora ? m.hora : null);
+      return {
+        fecha, legajo: Number(p.legajo), empresa: p.empresa, apellido_y_nombre: p.apellido_y_nombre,
+        desc_puesto: p.desc_puesto || null, tipo: p.tipo, estado, ficho: !!p.hora,
+        hora_llegada: hora, tarde: hora ? hora > umbrales[p.tipo] : null,
+        motivo: !p.hora && !p.vac && (estado === 'no_corresponde' || estado === 'falto') ? (m.motivo.trim() || null) : null,
+        alerta: p.hora && p.vac ? `Fichó estando de vacaciones (${fmtCorta(p.vac.desde)} al ${fmtCorta(p.vac.hasta)})` : null,
+        revisado_por: por, actualizado_en: new Date().toISOString(),
+      };
+    });
+    btn.disabled = true;
+    est.textContent = 'Guardando…';
+    try {
+      await guardarChequeo(filas);
+      cambiosSinGuardar = false;
+      avisoGuardado = `Guardado a las ${new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}.`;
+      est.textContent = avisoGuardado;
+      historial.refrescar();
+    } catch (e) {
+      est.innerHTML = `<span class="fich__sin-guardar">No se pudo guardar: ${eP(e.message)}</span>`;
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   function seccionGrupo(tipo, lista) {
     if (!lista.length) return '';
-    // Separados a propósito: lo que necesita atención (tarde / no fichó) queda a la vista;
-    // los que llegaron bien van en un desplegable aparte para no tapar lo importante.
-    const problemas = lista.filter(p => p.estado !== 'a_tiempo');
-    const bien      = lista.filter(p => p.estado === 'a_tiempo');
-    const tarde     = lista.filter(p => p.estado === 'tarde').length;
-    const sinFichar = lista.filter(p => p.estado === 'sin_fichar').length;
+    const sinFichar  = lista.filter(p => !p.hora && !p.vac);
+    const tarde      = lista.filter(p => p.estado === 'tarde');
+    const bien       = lista.filter(p => p.estado === 'a_tiempo');
+    const deVacaciones = lista.filter(p => !p.hora && p.vac);
     return `
       <div class="fich__grupo">
         <div class="fich__grupo-header">
           <h3 class="fich__grupo-tit">${TIPO_LABEL[tipo]}</h3>
           <div class="fich__chips">
             <span class="fich__chip fich__chip--a_tiempo">${bien.length} a tiempo</span>
-            <span class="fich__chip fich__chip--tarde">${tarde} tarde</span>
-            <span class="fich__chip fich__chip--sin_fichar">${sinFichar} no fichó</span>
+            <span class="fich__chip fich__chip--tarde">${tarde.length} tarde</span>
+            <span class="fich__chip fich__chip--sin_fichar">${sinFichar.length} no fichó</span>
+            ${deVacaciones.length ? `<span class="fich__chip fich__chip--vac">${deVacaciones.length} de vacaciones</span>` : ''}
           </div>
         </div>
 
-        ${problemas.length
-          ? tablaFichadas(problemas)
-          : '<p class="pres__vacio-small">Nadie llegó tarde ni quedó sin fichar 🎉</p>'}
+        ${sinFichar.length ? `
+          <h4 class="fich__sub">No ficharon: marcá qué pasó con cada uno</h4>
+          ${tablaSinFichar(sinFichar)}` : '<p class="pres__vacio-small">Ficharon todos los que tenían que venir.</p>'}
+
+        ${tarde.length ? `<h4 class="fich__sub">Llegaron tarde</h4>${tablaFichadas(tarde)}` : ''}
 
         ${bien.length ? `
           <details class="fich__bien">
             <summary>${bien.length} a tiempo — ver</summary>
             ${tablaFichadas(bien)}
           </details>` : ''}
+
+        ${deVacaciones.length ? `
+          <details class="fich__bien">
+            <summary>${deVacaciones.length} de vacaciones — no se los espera hoy</summary>
+            <div class="pres__tabla-wrap">
+              <table class="pres__tabla">
+                <thead><tr><th class="pres__th--leg">Leg.</th><th>Nombre</th><th class="pres__th--dep">Sector</th><th>Vacaciones</th></tr></thead>
+                <tbody>${deVacaciones.map(p => `<tr>
+                  <td class="pres__td--leg">${p.legajo}</td><td>${eP(p.apellido_y_nombre)}</td>
+                  <td class="pres__td--dep">${eP(p.desc_puesto || '—')}</td>
+                  <td>del ${fmtCorta(p.vac.desde)} al ${fmtCorta(p.vac.hasta)}</td></tr>`).join('')}</tbody>
+              </table>
+            </div>
+          </details>` : ''}
+      </div>
+    `;
+  }
+
+  function tablaSinFichar(lista) {
+    return `
+      <div class="pres__tabla-wrap">
+        <table class="pres__tabla">
+          <thead><tr>
+            <th class="pres__th--leg">Leg.</th>
+            <th>Nombre</th>
+            <th class="pres__th--dep">Sector</th>
+            <th>Qué pasó</th>
+            <th>Hora de llegada / motivo</th>
+          </tr></thead>
+          <tbody>
+            ${lista.map(p => {
+              const m = marcaDe(p);
+              return `
+              <tr data-clave="${eP(p.clave)}" class="${m.estado === 'sin_revisar' ? 'fich__fila--pend' : ''}">
+                <td class="pres__td--leg">${p.legajo}</td>
+                <td>${eP(p.apellido_y_nombre)}</td>
+                <td class="pres__td--dep">${eP(p.desc_puesto || '—')}</td>
+                <td><select class="fich__marca" aria-label="Qué pasó con ${eP(p.apellido_y_nombre)}">
+                  ${MARCAS.map(([v, txt]) => `<option value="${v}" ${m.estado === v ? 'selected' : ''}>${txt}</option>`).join('')}
+                </select></td>
+                <td>
+                  <input type="time" class="fich__hora" value="${eP(m.hora)}" aria-label="Hora de llegada" ${m.estado === 'vino' ? '' : 'hidden'}>
+                  <input type="text" class="fich__motivo" value="${eP(m.motivo)}" maxlength="120"
+                    placeholder="${m.estado === 'falto' ? 'Observación (opcional)' : 'Motivo: licencia, ART, franco…'}"
+                    aria-label="Motivo u observación" ${m.estado === 'no_corresponde' || m.estado === 'falto' ? '' : 'hidden'}>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
       </div>
     `;
   }
@@ -342,7 +594,7 @@ export async function renderizarPresentismoFichadas(contenedor) {
             ${lista.map(p => `
               <tr>
                 <td class="pres__td--leg">${p.legajo}</td>
-                <td>${eP(p.apellido_y_nombre)}</td>
+                <td>${eP(p.apellido_y_nombre)}${p.vac ? ' <span class="fich__badge fich__badge--tarde">Figura de vacaciones</span>' : ''}</td>
                 <td class="pres__td--dep">${eP(p.desc_puesto || '—')}</td>
                 <td class="pres__td--num">${p.hora || '—'}</td>
                 <td><span class="fich__badge fich__badge--${p.estado}">${ESTADO_LABEL[p.estado]}</span></td>

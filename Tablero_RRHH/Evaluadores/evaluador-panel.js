@@ -9,7 +9,7 @@ import { obtenerClasificacionPuestos, tipoPuesto } from '../data/clasificacion-p
 import { obtenerAsignacionesDe } from '../data/evaluadores.js';
 import { cerrarSesionEvaluador } from './evaluador-sesion.js';
 import {
-  calcularDesempeno, resultadoDe, corresponde, correspondePrueba,
+  calcularDesempeno, resultadoDe, corresponde, correspondePrueba, personaConFechaEfectiva,
   aniosDisponiblesDesempeno, NIVELES_F84, RESULTADO_LABEL, RESULTADO_COLOR,
   EMP_LABEL, TIPO_LABEL,
 } from '../components/desempeno-cargar.js';
@@ -19,6 +19,7 @@ import {
 import { mejorarSelectsEscala } from '../components/selector-escala.js';
 import { obtenerConfigDesempeno, obtenerConfigPorPuesto, resolverConfigPersona, REPROCESOS_LABEL_DEFAULT } from '../data/desempeno-config.js';
 import { obtenerReingresosManualesSet } from '../data/reingresos-manuales.js';
+import { obtenerPruebaForzadaMap } from '../data/prueba-forzada-manual.js';
 import { obtenerPuestosExcluidosDesempeno } from '../data/desempeno-exclusiones.js';
 import { obtenerSeguridadHyS } from '../data/seguridad-hys.js';
 import { campoSeguridadHyS } from '../components/campo-seguridad-hys.js';
@@ -44,9 +45,9 @@ function estadoPlazoPrueba(dias) {
 export async function renderizarPanelEvaluador(contenedor, evaluador) {
   contenedor.innerHTML = '<p class="ev-cargando">Cargando…</p>';
 
-  let empleados = [], mapaClasif = new Map(), asignaciones = [], config = null, manualSet = new Set(), configPorPuesto = new Map(), puestosExcluidos = new Set();
+  let empleados = [], mapaClasif = new Map(), asignaciones = [], config = null, manualSet = new Set(), configPorPuesto = new Map(), puestosExcluidos = new Set(), forzadosMap = new Map();
   try {
-    const [rE, mc, asig, cfg, ms, cpp, pe, rYo] = await Promise.all([
+    const [rE, mc, asig, cfg, ms, cpp, pe, rYo, fm] = await Promise.all([
       fetch(`${SUPABASE_URL}/rest/v1/empleados?select=legajo,apellido_y_nombre,empresa,desc_puesto,activo,fecha_ingreso,creado_en&limit=2000`, { headers: HDR }),
       obtenerClasificacionPuestos(),
       obtenerAsignacionesDe(evaluador.id),
@@ -55,6 +56,7 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
       obtenerConfigPorPuesto(),
       obtenerPuestosExcluidosDesempeno(),
       fetch(`${SUPABASE_URL}/rest/v1/iso_evaluadores?id=eq.${evaluador.id}&select=activo,legajo,empresa`, { headers: HDR }),
+      obtenerPruebaForzadaMap(),
     ]);
     empleados = rE.ok ? await rE.json() : [];
     // Una sesión abierta de alguien que mientras tanto se desactivó o fue dado de baja en Tango.
@@ -71,6 +73,7 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
     manualSet = ms;
     configPorPuesto = cpp;
     puestosExcluidos = pe;
+    forzadosMap = fm;
   } catch (e) {
     contenedor.innerHTML = `<p class="ev-vacio">Error al cargar: ${eP(e.message)}</p>`;
     return;
@@ -124,12 +127,15 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
   function estadoDe(p) {
     const clave = `${p.legajo}|${p.empresa}`;
     const tipo = tipoPuesto(p.desc_puesto, mapaClasif);
-    const corrAnual = (tipo === 'mensual' || tipo === 'quincenal') && corresponde(p, anio, mapaClasif, manualSet, puestosExcluidos);
+    // Cambio de función (RRHH lo marca en Configuración → Desempeño): igual que en el Tablero, ese
+    // año le toca período de prueba y no la anual, aunque tenga antigüedad.
+    const cambioFuncion = forzadosMap.has(clave);
+    const corrAnual = !cambioFuncion && (tipo === 'mensual' || tipo === 'quincenal') && corresponde(p, anio, mapaClasif, manualSet, puestosExcluidos);
     const yaAnual = evaluadosAnualSet.has(clave);
-    const dias = diasDesdeIngreso(p, hoy);
-    const corrPrueba = correspondePrueba(p, hoy, manualSet);
+    const dias = diasDesdeIngreso(personaConFechaEfectiva(p, forzadosMap), hoy);
+    const corrPrueba = cambioFuncion || correspondePrueba(p, hoy, manualSet);
     const yaPrueba = evaluadosPruebaSet.has(clave);
-    return { clave, tipo, corrAnual, yaAnual, corrPrueba, yaPrueba, dias };
+    return { clave, tipo, corrAnual, yaAnual, corrPrueba, yaPrueba, dias, cambioFuncion };
   }
 
   function renderLista() {
@@ -142,7 +148,7 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
           if (!est.corrAnual && !est.corrPrueba) return filaPersona(p, est, '<span class="ev-chip ev-chip--ok">Sin evaluación pendiente</span>');
           const chips = [];
           if (est.corrAnual) chips.push(`<button type="button" class="ev-chip ${est.yaAnual ? 'ev-chip--ok' : 'ev-chip--pend'}" data-anual="${est.clave}">${est.yaAnual ? (cerradas.has(p.empresa) ? '✓ Anual cerrada' : '✓ Anual cargada') : `Anual ${anio} pendiente`}</button>`);
-          if (est.corrPrueba) chips.push(`<button type="button" class="ev-chip ${est.yaPrueba ? 'ev-chip--ok' : 'ev-chip--pend'}" data-prueba="${est.clave}">${est.yaPrueba ? '✓ Período de prueba cargado' : 'Período de prueba pendiente'}</button>`);
+          if (est.corrPrueba) chips.push(`<button type="button" class="ev-chip ${est.yaPrueba ? 'ev-chip--ok' : 'ev-chip--pend'}" data-prueba="${est.clave}">${est.yaPrueba ? '✓ Período de prueba cargado' : (est.cambioFuncion ? 'Período de prueba pendiente (cambio de función)' : 'Período de prueba pendiente')}</button>`);
           return filaPersona(p, est, chips.join(''));
         }).join('')}
       </div>
@@ -340,13 +346,17 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
   // ── Período de prueba (F-101) ──────────────────────────────────────────────
   async function renderFormPrueba(p) {
     contenido.innerHTML = '<p class="ev-cargando">Cargando…</p>';
+    // Para un cambio de función, presentismo, puntualidad, seguridad y plazo se cuentan desde que
+    // está en el puesto nuevo (si RRHH cargó esa fecha), no desde el ingreso a la empresa.
+    const cambioFuncion = forzadosMap.get(`${p.legajo}|${p.empresa}`);
+    const pc = personaConFechaEfectiva(p, forzadosMap);
     let previa = null, auto = { presentismoPct: null, puntualidadPct: null }, seguridadHyS = null;
     try {
       const [r, a, seg] = await Promise.all([
         fetch(`${SUPABASE_URL}/rest/v1/iso_evaluaciones_periodo_prueba?legajo=eq.${p.legajo}&empresa=eq.${p.empresa}&motivo=eq.ingreso&select=*`, { headers: HDR }),
-        datosAutomaticos(p, hoy),
-        p.fecha_ingreso
-          ? obtenerSeguridadHyS(p.legajo, p.empresa, p.fecha_ingreso.slice(0, 7), hoy.toISOString().slice(0, 7))
+        datosAutomaticos(pc, hoy),
+        pc.fecha_ingreso
+          ? obtenerSeguridadHyS(p.legajo, p.empresa, pc.fecha_ingreso.slice(0, 7), hoy.toISOString().slice(0, 7))
           : null,
       ]);
       const filas = r.ok ? await r.json() : [];
@@ -358,14 +368,17 @@ export async function renderizarPanelEvaluador(contenedor, evaluador) {
       return;
     }
     const { presentismoPct, puntualidadPct } = auto;
-    const dias = diasDesdeIngreso(p, hoy);
+    const dias = diasDesdeIngreso(pc, hoy);
     const plazo = estadoPlazoPrueba(dias);
+    const desdeTexto = cambioFuncion
+      ? `Cambio de función${cambioFuncion.fecha_referencia ? ` desde ${fmtFecha(cambioFuncion.fecha_referencia)}` : ''}`
+      : `Ingresó ${fmtFecha(p.fecha_ingreso)}`;
 
     contenido.innerHTML = `
       <button type="button" class="ev-btn-sec" id="ev-volver">← Volver a mi lista</button>
       <div class="ev-form-card">
         <h2 class="ev-form-tit">${eP(p.apellido_y_nombre)}</h2>
-        <p class="ev-form-sub">Período de prueba · Ingresó ${fmtFecha(p.fecha_ingreso)} · ${previa ? 'Ya evaluado — editando' : plazo.texto}</p>
+        <p class="ev-form-sub">Período de prueba · ${desdeTexto} · ${previa ? 'Ya evaluado — editando' : plazo.texto}</p>
 
         <div class="ev-kpis">
           <div class="ev-kpi"><span class="ev-kpi-num">${presentismoPct != null ? presentismoPct + '%' : '—'}</span><span class="ev-kpi-lbl">Presentismo</span></div>
