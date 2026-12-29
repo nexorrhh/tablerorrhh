@@ -15,6 +15,14 @@ export const aprobadorActualizaciones = 'Angulo, Valentin Eduardo';
 
 export const actualizaciones = [
   {
+    version: '1.20',
+    fecha: '2026-12-29',
+    titulo: 'Permisos autorizados: más filtros',
+    cambios: [
+      { modulo: 'Permisos y solicitudes', texto: 'En Autorizados se puede buscar por nombre, legajo, lo que escribió el empleado o quién lo autorizó, y filtrar por puesto, por tipo de permiso y por rango de fechas. "Limpiar filtros" vuelve a mostrar todo.' },
+    ],
+  },
+  {
     version: '1.19',
     fecha: '2026-12-29',
     titulo: 'Permisos: se ve lo que escribió el empleado',

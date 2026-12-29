@@ -25,19 +25,22 @@ const ESTADO_CFG = {
 // Nexo no informa el puesto de cada persona — para clasificar Mensual/Quincenal hay que
 // cruzar legajo+empresa contra la tabla local `empleados` (misma fuente que usa Plantel).
 async function obtenerMapaTipoPuesto() {
-  const mapa = new Map(); // "EMPRESA|legajo" -> 'mensual' | 'quincenal' | 'sin_asignar'
+  const mapa = new Map(); // "EMPRESA|legajo" -> { tipo: 'mensual' | 'quincenal' | 'sin_asignar', puesto }
   try {
     const [empleados, mapaClasif] = await Promise.all([
       sbTraerTodoCache('empleados?select=legajo,empresa,desc_puesto&order=id.asc'),
       obtenerClasificacionPuestos(),
     ]);
-    empleados.forEach(emp => mapa.set(`${emp.empresa}|${emp.legajo}`, tipoPuesto(emp.desc_puesto, mapaClasif)));
+    empleados.forEach(emp => mapa.set(`${emp.empresa}|${emp.legajo}`, { tipo: tipoPuesto(emp.desc_puesto, mapaClasif), puesto: (emp.desc_puesto || '').trim() }));
   } catch (err) {
     // Dato secundario: si falla, todos quedan "sin_asignar" — el filtro sigue funcionando.
     console.warn('Permisos: no se pudo clasificar por tipo de puesto', err);
   }
   return mapa;
 }
+
+// Para buscar sin importar mayúsculas ni tildes.
+function normalizar(s) { return (s ?? '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
 
 function e(s) { return (s ?? '').toString().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
@@ -108,11 +111,19 @@ export async function renderizarPermisosAutorizados(contenedor) {
   }
 
   permisos.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  permisos.forEach(p => { p.tipoPuesto = mapaTipoPuesto.get(`${p.empresa}|${p.empleados?.legajo}`) || 'sin_asignar'; });
+  permisos.forEach(p => {
+    const emp = mapaTipoPuesto.get(`${p.empresa}|${p.empleados?.legajo}`);
+    p.tipoPuesto = emp?.tipo || 'sin_asignar';
+    p.puesto = emp?.puesto || '';
+    p.textoBusqueda = normalizar([nombreEmpleado(p), p.empleados?.legajo, p.puesto, motivoEmpleado(p), observacion(p)].join(' '));
+  });
+  const puestos = [...new Set(permisos.map(p => p.puesto).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  const tipos = Object.keys(TIPO_LABEL).filter(t => permisos.some(p => p.tipo === t));
 
   let filtroEmpresa = '';
   let filtroEstado  = '';
   let filtroTipoPuesto = '';
+  let busqueda = '', filtroPuesto = '', filtroTipo = '', fechaDesde = '', fechaHasta = '';
 
   const ordenPermisos = crearOrdenTabla(null);
   function valorPermiso(fila, clave) {
@@ -133,6 +144,11 @@ export async function renderizarPermisosAutorizados(contenedor) {
       .filter(p => !filtroEmpresa    || p.empresa === filtroEmpresa)
       .filter(p => !filtroEstado     || p.estado === filtroEstado)
       .filter(p => !filtroTipoPuesto || p.tipoPuesto === filtroTipoPuesto)
+      .filter(p => !filtroPuesto || p.puesto === filtroPuesto)
+      .filter(p => !filtroTipo   || p.tipo === filtroTipo)
+      .filter(p => !fechaDesde   || (p.fecha || '').slice(0, 10) >= fechaDesde)
+      .filter(p => !fechaHasta   || (p.fecha || '').slice(0, 10) <= fechaHasta)
+      .filter(p => !busqueda     || normalizar(busqueda).split(/\s+/).every(t => p.textoBusqueda.includes(t)))
       .sort(ordenPermisos.comparador(valorPermiso));
   }
 
@@ -195,8 +211,39 @@ export async function renderizarPermisosAutorizados(contenedor) {
             <button class="sol__ftab ${filtroTipoPuesto === t ? 'sol__ftab--activo' : ''}" data-tipopuesto="${t}" type="button">${TIPO_PUESTO_LABEL[t]} <span class="sol__ftab-count">${n(p => p.tipoPuesto === t)}</span></button>`).join('')}
           </div>
         </div>
-        <div id="perm-auth-tabla">${renderTabla(filtrados())}</div>
+        <div class="sol__filtros-extra" role="search">
+          <input type="search" class="plantel__busqueda" id="perm-auth-busq" autocomplete="off" value="${e(busqueda)}"
+                 placeholder="Buscar nombre, legajo, motivo, autorizante…" aria-label="Buscar permisos">
+          <select class="plantel__select-puesto" id="perm-auth-puesto" aria-label="Filtrar por puesto">
+            <option value="">Todos los puestos</option>
+            ${puestos.map(x => `<option value="${e(x)}" ${x === filtroPuesto ? 'selected' : ''}>${e(x)}</option>`).join('')}
+          </select>
+          <select class="plantel__select-puesto" id="perm-auth-tipo" aria-label="Filtrar por tipo de permiso">
+            <option value="">Todos los tipos</option>
+            ${tipos.map(t => `<option value="${t}" ${t === filtroTipo ? 'selected' : ''}>${TIPO_LABEL[t]}</option>`).join('')}
+          </select>
+          <label class="sol__filtro-fecha">Desde <input type="date" id="perm-auth-desde" value="${fechaDesde}"></label>
+          <label class="sol__filtro-fecha">Hasta <input type="date" id="perm-auth-hasta" value="${fechaHasta}"></label>
+          <button type="button" class="sol__ftab" id="perm-auth-limpiar">Limpiar filtros</button>
+          <span class="sol__filtro-cuenta" id="perm-auth-cuenta" aria-live="polite"></span>
+        </div>
+        <div id="perm-auth-tabla"></div>
       </div>`;
+    actualizarTabla();
+
+    // Buscador, puesto, tipo y fechas solo repintan la tabla: repintar todo haría perder el foco
+    // del buscador en cada letra.
+    const wrap = contenedor.querySelector('.sol__wrap');
+    const enCambio = (id, ev, fn) => wrap.querySelector(id).addEventListener(ev, el => { fn(el.target.value); actualizarTabla(); });
+    enCambio('#perm-auth-busq', 'input', v => { busqueda = v.trim(); });
+    enCambio('#perm-auth-puesto', 'change', v => { filtroPuesto = v; });
+    enCambio('#perm-auth-tipo', 'change', v => { filtroTipo = v; });
+    enCambio('#perm-auth-desde', 'change', v => { fechaDesde = v; });
+    enCambio('#perm-auth-hasta', 'change', v => { fechaHasta = v; });
+    wrap.querySelector('#perm-auth-limpiar').addEventListener('click', () => {
+      filtroEmpresa = filtroEstado = filtroTipoPuesto = busqueda = filtroPuesto = filtroTipo = fechaDesde = fechaHasta = '';
+      render();
+    });
 
     contenedor.querySelectorAll('[data-emp]').forEach(btn => btn.addEventListener('click', () => { filtroEmpresa = btn.dataset.emp; render(); }));
     contenedor.querySelectorAll('[data-est]').forEach(btn => btn.addEventListener('click', () => { filtroEstado = btn.dataset.est; render(); }));
@@ -206,6 +253,13 @@ export async function renderizarPermisosAutorizados(contenedor) {
     // dejaría un listener pegado para siempre en el nodo persistente #contenido-principal,
     // que sigue vivo al navegar a otra pantalla y termina repintando esta por encima.
     ordenPermisos.wire(contenedor.querySelector('.sol__wrap'), render);
+  }
+
+  function actualizarTabla() {
+    const lista = filtrados();
+    contenedor.querySelector('#perm-auth-tabla').innerHTML = renderTabla(lista);
+    contenedor.querySelector('#perm-auth-cuenta').textContent =
+      lista.length === permisos.length ? `${permisos.length} permisos` : `Mostrando ${lista.length} de ${permisos.length}`;
   }
 
   render();
