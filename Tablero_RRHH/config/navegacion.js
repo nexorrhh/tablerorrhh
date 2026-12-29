@@ -163,7 +163,7 @@ export const navegacion = [
   {
     id: 'capacitaciones',
     titulo: 'Capacitaciones',
-    descripcion: 'Plan anual de capacitación y entrenamiento (F-42 — PG-6.01)',
+    descripcion: 'Plan anual de capacitación (F-42) con sus actas firmadas (F-37) — PG-6.01',
     icono: 'documento',
     orden: 5.6,
     categoria: 'rrhh',

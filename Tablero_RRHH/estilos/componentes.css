@@ -8117,7 +8117,8 @@ html[data-tema="oscuro"] .desem__pendiente-fila:hover { background: rgba(255,255
 .cap__eficacia        { width: auto; min-width: 110px; padding: 4px 6px; font-size: 0.8rem; }
 .cap__eficacia--efectiva    { border-color: #6aa82f; color: #2f6b12; }
 .cap__eficacia--no_efectiva { border-color: #dc2626; color: #dc2626; }
-.cap__actas           { white-space: nowrap; font-size: 0.8rem; }
+.cap__actas           { font-size: 0.8rem; min-width: 120px; }
+.cap__actas > button  { display: block; width: 100%; margin: 2px 0; white-space: nowrap; text-align: center; }
 .cap__acta            { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; }
 .cap__acta a          { color: var(--color-primario); font-weight: 600; }
 .cap__x               { border: none; background: none; color: var(--color-texto-sec); cursor: pointer; font-size: 0.95rem; line-height: 1; padding: 0 2px; }
@@ -8130,6 +8131,57 @@ html[data-tema="oscuro"] .desem__pendiente-fila:hover { background: rgba(255,255
 .cap__meses-grid      { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 .cap__mes-check       { display: flex; align-items: center; gap: 4px; font-size: 0.85rem; }
 .cap__error           { color: #dc2626; font-size: 0.85rem; margin: var(--espacio-s) 0 0; }
+
+/* Capacitaciones → actas firmadas dentro del plan (visor, formulario, por persona) */
+.cap__ver-actas       { display: inline-block; margin-right: 6px; padding: 3px 8px; border: 1px solid #6aa82f; border-radius: var(--radio-s); background: #eef7e6; color: #2f6b12; font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+.cap__ver-actas:hover { background: #dff0cf; }
+.cap__ver-actas:focus-visible { outline: 2px solid var(--color-primario); outline-offset: 1px; }
+.cap__filtros         { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: var(--espacio-s) 0; }
+.cap__buscar          { flex: 1 1 240px; max-width: 360px; margin-left: auto; }
+.cap__tabla td        { vertical-align: middle; }
+.cap__num             { text-align: right; white-space: nowrap; }
+.cap__falta           { color: #b45309; font-size: 0.8rem; }
+.cap__fila            { cursor: pointer; }
+.cap__fila:hover td   { background: var(--color-fondo-hover, #f5f8fc); }
+.cap__fila:focus-visible { outline: 2px solid var(--color-primario); outline-offset: -2px; }
+.cap__fila--sin td    { color: var(--color-texto-sec); }
+.cap__btn-chico       { padding: 4px 10px; font-size: 0.78rem; }
+.cap__check           { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; margin-bottom: var(--espacio-s); }
+.cap__link            { border: none; background: none; padding: 0; color: var(--color-primario); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.cap__visor           { max-width: 1100px; }
+.cap__visor-cab       { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--espacio-m); position: sticky; top: calc(-1 * var(--espacio-l)); background: var(--color-fondo-tarjeta); padding: var(--espacio-s) 0; z-index: 1; }
+.cap__visor-acta      { border-top: 1px solid var(--color-borde); padding: var(--espacio-m) 0; }
+.cap__visor-fila      { display: flex; justify-content: space-between; align-items: center; gap: var(--espacio-s); flex-wrap: wrap; }
+.cap__visor-acc       { display: flex; gap: 6px; }
+.cap__btn-peligro     { color: #dc2626; }
+.cap__visor-h         { margin: 0 0 4px; font-size: 1rem; color: var(--color-primario); }
+.cap__visor-datos     { margin: 2px 0; font-size: 0.85rem; color: var(--color-texto-sec); }
+.cap__asist           { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 0; margin: var(--espacio-s) 0; }
+.cap__asist-item      { padding: 2px 9px; border-radius: 10px; background: #e0ecf8; color: #1e3a5f; font-size: 0.78rem; }
+.cap__asist-item--ext { background: #eef0f3; color: #475569; }
+.cap__foto            { margin: var(--espacio-s) 0 0; }
+.cap__foto img        { display: block; width: 100%; height: auto; border: 1px solid var(--color-borde); border-radius: 6px; background: #f3f4f6; }
+.cap__foto--cargando img { min-height: 240px; }
+.cap__foto figcaption { font-size: 0.75rem; color: var(--color-texto-sec); margin-top: 4px; }
+.cap__modal--acta     { max-width: 680px !important; }
+.cap__form-grid       { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--espacio-m); }
+.cap__fs              { border: 1px solid var(--color-borde); border-radius: var(--radio-s); padding: var(--espacio-s) var(--espacio-m); margin: var(--espacio-m) 0 0; }
+.cap__chips           { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: var(--espacio-s); }
+.cap__chip            { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 9px; border-radius: 10px; background: #e0ecf8; color: #1e3a5f; font-size: 0.8rem; }
+.cap__chip--ext       { background: #eef0f3; color: #475569; }
+.cap__chip button     { border: none; background: none; cursor: pointer; color: inherit; font-size: 0.95rem; line-height: 1; padding: 0 3px; }
+.cap__chip button:hover { color: #dc2626; }
+.cap__buscador        { position: relative; }
+.cap__sugerencias     { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; list-style: none; margin: 2px 0 0; padding: 4px 0; background: var(--color-fondo-tarjeta); border: 1px solid var(--color-borde); border-radius: var(--radio-s); box-shadow: 0 8px 24px rgba(0,0,0,.12); max-height: 260px; overflow-y: auto; }
+.cap__sugerencias li  { padding: 6px 10px; font-size: 0.85rem; cursor: pointer; }
+.cap__sugerencias li:hover { background: #e0ecf8; }
+.cap__sugerencias small { color: var(--color-texto-sec); }
+.cap__sug-vacio       { color: var(--color-texto-sec); cursor: default !important; }
+.cap__archivos        { list-style: none; padding: 0; margin: 0 0 var(--espacio-s); font-size: 0.85rem; }
+@media (max-width: 640px) {
+  .cap__form-grid     { grid-template-columns: 1fr; }
+  .cap__buscar        { max-width: none; margin-left: 0; }
+}
 @media (max-width: 640px) { .cap__meses-grid { grid-template-columns: repeat(4, 1fr); } }
 
 /* ── Sábados: historial de una persona ──────────────────────────────────────── */

@@ -98,6 +98,33 @@ function parsearTardanzas(wb, aMinutos = 1) {
   return lista;
 }
 
+// Días con el concepto VACACION en el parte (hoja "Datos del parte" del export de nov-2026; si
+// no está, "Horas esperadas", que trae el mismo concepto). Desde ese export Tango ya no manda las
+// vacaciones trabajadas como tipo de hora 'HS VAC': el día viene como horas normales y lo único
+// que dice que era de vacaciones es este concepto. Devuelve un Set de "legajo|AAAA-MM-DD".
+function parsearDiasConceptoVacacion(wb) {
+  const dias = new Set();
+  const nombreHoja = ['datos del parte', 'horas esperadas']
+    .map(buscada => wb.SheetNames.find(n => normalizarHeader(n) === buscada))
+    .find(Boolean);
+  if (!nombreHoja) return dias;
+  const filas = XLSX.utils.sheet_to_json(wb.Sheets[nombreHoja], { header: 1, defval: '' });
+  if (filas.length < 2) return dias;
+  const headers = filas[0].map(normalizarHeader);
+  const col = name => headers.findIndex(h => h === normalizarHeader(name));
+  const iLeg = col('Número de legajo'), iCod = col('Código de concepto de justificación');
+  const iFecha = [col('Fecha de parte'), col('Fecha del parte')].find(i => i >= 0) ?? -1;
+  if ([iLeg, iCod, iFecha].some(i => i === -1)) return dias;
+  for (let i = 1; i < filas.length; i++) {
+    const f = filas[i];
+    if (String(f[iCod] || '').trim() !== 'VACACION') continue;
+    const legajo = +f[iLeg];
+    if (!legajo || typeof f[iFecha] !== 'number') continue;
+    dias.add(`${legajo}|${serialAFecha(f[iFecha])}`);
+  }
+  return dias;
+}
+
 // Reconoce si el workbook subido es un export de Tango o de Capataz, para poder tener una
 // sola zona de carga que acepte los dos. Tango siempre trae varias hojas con nombres propios
 // del reporte "Extenso"/"Detalle de horas"; Capataz es un único reporte plano (PCP) con
@@ -258,6 +285,17 @@ function parsearExcel(wb) {
     eventos.filter(e => e.tipo === 'ausente' && e.codigo_justificacion === 'VIAJE')
            .map(e => `${e.legajo}|${e.fecha}`)
   );
+  // Vacaciones trabajadas (export de nov-2026 en adelante): el parte dice VACACION pero la
+  // persona trabajó la jornada — sin ninguna ausencia, llegada tarde ni salida anticipada por
+  // vacaciones ese día (si la hay, fue medio día de vacaciones, no vacaciones trabajadas). Sus
+  // horas normales se pasan a 'HS VAC', como venían antes, para que todo lo que ya entiende
+  // ese tipo de hora (ficha, presentismo, acumulado mensual) las siga mostrando igual.
+  const conVacacionParcial = new Set(
+    eventos.filter(e => e.codigo_justificacion === 'VACACION').map(e => `${e.legajo}|${e.fecha}`)
+  );
+  const vacTrabajadaPorDia = new Set(
+    [...parsearDiasConceptoVacacion(wb)].filter(k => !conVacacionParcial.has(k))
+  );
 
   const byLegajo = new Map();
   const detalleRows = [];
@@ -270,7 +308,7 @@ function parsearExcel(wb) {
     const legajo = +legajoRaw;
     if (!legajo) continue;
 
-    const tipoHora = String(f[C.tipoHora]).trim();
+    let tipoHora = String(f[C.tipoHora]).trim();
     const fechaSerial = f[C.fecha];
     if (typeof fechaSerial !== 'number' || !fechaSerial) continue;
     fechasSeriales.push(fechaSerial);
@@ -286,7 +324,12 @@ function parsearExcel(wb) {
     let   espNoct    = +valorCol(f, C.espNoct)    || 0;
     let   realDiur   = +valorCol(f, C.realDiur)   || 0;
     let   realNoct   = +valorCol(f, C.realNoct)   || 0;
-    const descTipo   = C.descTipo >= 0 ? String(f[C.descTipo] || '').trim() : '';
+    let   descTipo   = C.descTipo >= 0 ? String(f[C.descTipo] || '').trim() : '';
+
+    if (tipoHora === 'HSNOR' && vacTrabajadaPorDia.has(`${legajo}|${fecha}`) && realDiur + realNoct + trabDiur + trabNoct > 0) {
+      tipoHora = 'HS VAC';
+      descTipo = 'VACACIONES TRABAJADAS';
+    }
 
     if (tipoHora === 'HSNOR' && vacacionPorDia.has(`${legajo}|${fecha}`)) {
       // Vacaciones: se anula la jornada de ese día — ni esperada ni ausencia, como un franco.

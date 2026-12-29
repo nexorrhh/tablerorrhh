@@ -1,4 +1,4 @@
-import { sbTraerTodo, sbUpsert, sbRpc } from './supabase-rest.js';
+import { sbTraerTodo, sbUpsert, sbRpc, sbGet } from './supabase-rest.js';
 import { vacacionesConfig } from '../config/vacaciones.js';
 
 // Chequeo del día (Horas y Presentismo → Novedades): lo que RRHH marcó para cada persona en un
@@ -39,6 +39,38 @@ export async function vacacionesEntre(desde, hasta) {
     `vac_periodos?escenario_id=is.null&estado=in.(${vacacionesConfig.estadosFirmes.join(',')})` +
     `&desde=lte.${hasta}&hasta=gte.${desde}&select=legajo,empresa,desde,hasta&order=id.asc`
   );
+}
+
+// Días hábiles de vacaciones de una persona en un mes según la planificación oficial, para la ficha
+// individual: a los quincenales Tango no les manda nada el día que están de vacaciones (ni horas
+// ni ausencia), así que sin esto esos días directamente no aparecían. Solo hasta el último día que
+// Tango ya tiene cargado para esa empresa en ese mes (más adelante todavía no se sabe si vino), y
+// sin sábados, domingos ni feriados. `periodo`: 'AAAA-MM-01'. Devuelve un Set de 'AAAA-MM-DD'.
+export async function diasVacacionesPlanificadas(legajo, empresa, periodo) {
+  if (!legajo || !empresa || !periodo) return new Set();
+  const [a, m] = periodo.split('-').map(Number);
+  const desde = periodo.slice(0, 7) + '-01';
+  const hasta = `${periodo.slice(0, 7)}-${String(new Date(a, m, 0).getDate()).padStart(2, '0')}`;
+  const [plan, ultimo, feriados] = await Promise.all([
+    sbTraerTodo(
+      `vac_periodos?escenario_id=is.null&estado=in.(${vacacionesConfig.estadosFirmes.join(',')})` +
+      `&legajo=eq.${Number(legajo)}&empresa=eq.${empresa}&desde=lte.${hasta}&hasta=gte.${desde}&select=desde,hasta&order=id.asc`
+    ),
+    sbGet(`rrhh_horas_detalle?empresa=eq.${empresa}&periodo=eq.${desde}&select=fecha&order=fecha.desc&limit=1`),
+    feriadosSet(),
+  ]);
+  const tope = ultimo?.[0]?.fecha;
+  const dias = new Set();
+  if (!tope) return dias;
+  plan.forEach(v => {
+    for (let d = new Date(`${v.desde > desde ? v.desde : desde}T12:00:00Z`); ; d.setUTCDate(d.getUTCDate() + 1)) {
+      const iso = d.toISOString().slice(0, 10);
+      if (iso > hasta || iso > tope || iso > v.hasta) break;
+      const dow = d.getUTCDay();
+      if (dow !== 0 && dow !== 6 && !feriados.has(iso)) dias.add(iso);
+    }
+  });
+  return dias;
 }
 
 // Lo guardado desde `desde` (inclusive), solo las columnas que hacen falta para el historial.

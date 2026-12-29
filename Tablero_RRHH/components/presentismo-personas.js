@@ -4,6 +4,7 @@ import { obtenerClasificacionPuestos, tipoPuesto } from '../data/clasificacion-p
 import { obtenerClasificacionAusencias, categoriaAusencia } from '../data/clasificacion-ausencias.js';
 import { crearOrdenTabla } from './tabla-ordenable.js';
 import { traerHorasOT } from './horas-ot.js';
+import { diasVacacionesPlanificadas } from '../data/chequeo-diario.js';
 
 const TIPO_LABEL = { mensual: 'Mensual', quincenal: 'Quincenal', sin_asignar: 'Sin asignar' };
 
@@ -230,6 +231,7 @@ export async function renderizarPresentismoPersonas(contenedor) {
   const detalleCache = new Map();
   const eventosCache = new Map(); // tardanzas/salidas/ausencias (rrhh_tardanzas_salidas), por legajo-período
   const otCache = new Map(); // horas por OT (Capataz) del mes, por legajo-período
+  const vacPlanCache = new Map(); // días de vacaciones del módulo Vacaciones, por legajo-período
 
   contenedor.innerHTML = `
     <div class="pres__personas-wrap">
@@ -445,7 +447,8 @@ export async function renderizarPresentismoPersonas(contenedor) {
       let otDelMes = otCache.get(cacheKey);
       if (detalle === undefined || eventos === undefined || otDelMes === undefined) {
         try {
-          [detalle, eventos, otDelMes] = await Promise.all([
+          let vacPlan;
+          [detalle, eventos, otDelMes, vacPlan] = await Promise.all([
             sbTraerTodo(`rrhh_horas_detalle?legajo=eq.${legajo}&periodo=eq.${periodoActivo}&order=fecha.asc,tipo_hora.asc,id.asc`),
             sbTraerTodo(`rrhh_tardanzas_salidas?legajo=eq.${legajo}&periodo=eq.${periodoActivo}&order=id.asc`),
             // Se trae también lo anómalo (no solo anomalo=eq.false): renderDetalleDia lo separa
@@ -453,7 +456,11 @@ export async function renderizarPresentismoPersonas(contenedor) {
             persona?.empresa
               ? traerHorasOT(`legajo=eq.${legajo}&periodo=eq.${periodoActivo}&empresa=eq.${persona.empresa}`, 'fecha,ot,operacion,horas,anomalo')
               : Promise.resolve([]),
+            // Si falla, el detalle se muestra igual, sin los días de vacaciones que Tango no trae.
+            diasVacacionesPlanificadas(legajo, persona?.empresa, periodoActivo)
+              .catch(e => { console.warn('Sin vacaciones planificadas', e); return new Set(); }),
           ]);
+          vacPlanCache.set(cacheKey, vacPlan);
           detalleCache.set(cacheKey, detalle);
           eventosCache.set(cacheKey, eventos);
           otCache.set(cacheKey, otDelMes);
@@ -508,7 +515,8 @@ export async function renderizarPresentismoPersonas(contenedor) {
   }
 
   function renderDetalle(detalle, persona, eventos = [], otDelMes = []) {
-    return renderDetalleDia(detalle, persona, eventos, otDelMes, tipoDe(persona), periodoActivo, mapaAusencias);
+    return renderDetalleDia(detalle, persona, eventos, otDelMes, tipoDe(persona), periodoActivo, mapaAusencias,
+      vacPlanCache.get(`${persona?.legajo}-${periodoActivo}`));
   }
 
   cargarYMostrar();
@@ -517,7 +525,9 @@ export async function renderizarPresentismoPersonas(contenedor) {
 // Detalle diario (calendario + tabla) de una persona en un período — lo usan tanto "Por
 // persona" (arriba) como Horas y Presentismo → Ficha individual (presentismo-ficha.js).
 // tipo: 'mensual' | 'quincenal' | 'sin_asignar' — define el criterio de balance (ver abajo).
-export function renderDetalleDia(detalle, persona, eventos = [], otDelMes = [], tipo, periodoActivo, mapaAusencias) {
+// diasVacPlan: Set de fechas de vacaciones según el módulo Vacaciones (ver
+// diasVacacionesPlanificadas): días que Tango no trae y que tienen que verse como vacaciones.
+export function renderDetalleDia(detalle, persona, eventos = [], otDelMes = [], tipo, periodoActivo, mapaAusencias, diasVacPlan = new Set()) {
     const isMensual = tipo === 'mensual';
     // Ausencias (ej. VACACION) por fecha — a lo sumo una por día.
     const ausenciaPorFecha = new Map(eventos.filter(e => e.tipo === 'ausente').map(e => [e.fecha, e]));
@@ -653,10 +663,21 @@ export function renderDetalleDia(detalle, persona, eventos = [], otDelMes = [], 
       };
     }
 
-    const dias = [...new Set([...porFecha.keys(), ...otPorFecha.keys()])].sort();
+    // Vacaciones de días que Tango no trae: con el export de nov-2026 un día completo de
+    // vacaciones ya no tiene filas en "Detalle de horas" (solo la ausencia VACACION), y a los
+    // quincenales a veces no les manda nada — entonces se toma del módulo Vacaciones.
+    function diaVacacionPlanificada() {
+      return { ...diaSinTango(), estado: 'vacaciones', estadoLabel: 'Vacaciones (según el módulo Vacaciones; Tango no registró el día)' };
+    }
+
+    const dias = [...new Set([...porFecha.keys(), ...otPorFecha.keys(), ...ausenciaPorFecha.keys(), ...diasVacPlan])].sort();
 
     // Pre-calcular todos los días para las métricas del resumen
-    const calculos = new Map(dias.map(f => [f, porFecha.has(f) ? calcularDia(porFecha.get(f), f) : diaSinTango()]));
+    const calculos = new Map(dias.map(f => [f,
+      porFecha.has(f) ? calcularDia(porFecha.get(f), f)
+        : ausenciaPorFecha.has(f) ? calcularDia([], f)
+        : diasVacPlan.has(f) ? diaVacacionPlanificada()
+        : diaSinTango()]));
 
     // ── Métricas analíticas del período ──────────────────────────────────────
     const hayEsperadas = dias.some(f => (calculos.get(f).hs_esp + calculos.get(f).vac_esperadas) > 0);

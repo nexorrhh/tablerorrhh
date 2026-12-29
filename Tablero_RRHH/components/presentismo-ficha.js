@@ -15,6 +15,7 @@ import {
   totalHorasTrabajadas, contarAusencias, horasPermiso, htmlAusencias, htmlPermisos,
 } from './presentismo-indicadores.js';
 import { renderDetalleDia, habilitarTooltipsOT } from './presentismo-personas.js';
+import { diasVacacionesPlanificadas } from '../data/chequeo-diario.js';
 import { traerHorasOT } from './horas-ot.js';
 import { sbTraerTodo, sbTraerTodoCache } from '../data/supabase-rest.js';
 import { htmlError } from './util.js';
@@ -551,13 +552,21 @@ export async function renderizarPresentismoFicha(contenedor) {
     const diaPanel = contFicha.querySelector('#ficha-dia-panel');
     let diaAbierto = false;
 
-    function renderDia(periodo) {
+    // Días de vacaciones del módulo Vacaciones que Tango no trae, por período (se piden una vez).
+    const vacPlanPorPeriodo = new Map();
+    async function renderDia(periodo) {
+      if (!vacPlanPorPeriodo.has(periodo)) {
+        diaPanel.innerHTML = '<div class="pres__loading">Cargando detalle…</div>';
+        vacPlanPorPeriodo.set(periodo, await diasVacacionesPlanificadas(legajo, persona.empresa, periodo)
+          .catch(e => { console.warn('Sin vacaciones planificadas', e); return new Set(); }));
+        if (diaSel.value !== periodo) return; // cambiaron de mes mientras cargaba
+      }
       diaPanel.innerHTML = renderDetalleDia(
         detalle.filter(d => d.periodo === periodo),
         persona,
         eventos.filter(e => e.periodo === periodo),
         otRows.filter(o => o.periodo === periodo),
-        tipo, periodo, mapaAusencias,
+        tipo, periodo, mapaAusencias, vacPlanPorPeriodo.get(periodo),
       );
     }
 

@@ -1,12 +1,15 @@
 // Capacitaciones → Plan anual: la planilla F-42 "Programa de capacitación y entrenamiento" dentro
-// del Tablero. Misma lógica que el Excel: una fila por capacitación, X en los meses planificados y
-// el mes en verde cuando se realizó. Se toca el mes para marcarlo; la eficacia y el acta
-// escaneada van por fila.
+// del Tablero, con las actas firmadas (F-37) de cada capacitación. Misma lógica que el Excel: una
+// fila por capacitación, X en los meses planificados y el mes en verde cuando se realizó. Cada fila
+// guarda sus actas (fecha, asistentes, eficacia y foto escaneada); al cargar un acta su mes queda
+// en verde.
 
 import {
-  obtenerPlan, guardarPlan, borrarPlan, adjuntarActa, quitarActa, abrirActa,
-  estadoMes, siguienteEstadoMes, resumenAnio,
+  obtenerPlan, guardarPlan, borrarPlan, estadoMes, siguienteEstadoMes, resumenAnio,
+  actasDe, guardarActasFila, obtenerPlantelCap, borrarArchivoActa, clavePersonaCap,
 } from '../data/capacitaciones.js';
+import { abrirVisorActas, horasDe, fmtFechaCap } from './capacitaciones-visor.js';
+import { abrirFormularioActa, abrirPorPersona, f1 } from './capacitaciones-acta.js';
 import { obtenerUsuario } from '../data/usuario-activo.js';
 import { cerrarConAnimacion } from './modal-animado.js';
 import { htmlError, MESES, MESES_CORTO } from './util.js';
@@ -18,10 +21,11 @@ export async function renderizarCapacitacionesPlan(contenedor) {
   const aviso = crearAviso();
   let anio = new Date().getFullYear();
   let filas = [];
+  let plantel = [];   // para elegir asistentes de las actas
 
   async function cargar() {
     contenedor.innerHTML = '<p class="plantel__cargando">Cargando plan de capacitación…</p>';
-    try { filas = await obtenerPlan(); }
+    try { [filas, plantel] = await Promise.all([obtenerPlan(), obtenerPlantelCap().catch(() => [])]); }
     catch (e) {
       contenedor.innerHTML = htmlError('No se pudo cargar el plan de capacitación.',
         /iso_cap_plan/.test(e.message) ? 'Falta crear la tabla: ejecutar sql/capacitaciones.sql en Supabase.' : e.message);
@@ -32,11 +36,17 @@ export async function renderizarCapacitacionesPlan(contenedor) {
 
   const delAnio = () => filas.filter(f => f.anio === anio).sort((a, b) => a.orden - b.orden || a.id - b.id);
 
+  // Actas de una lista de filas, cada una con el título de su capacitación y su posición.
+  const itemsDe = lista => lista.flatMap(f => actasDe(f).map((acta, i) => ({ acta, capacitacion: f.titulo, fila: f, i })));
+
   function pintar() {
     const hoy = new Date();
     const anios = [...new Set([...filas.map(f => f.anio), hoy.getFullYear(), hoy.getFullYear() + 1, anio])].sort();
     const lista = delAnio();
     const r = resumenAnio(lista);
+    const items = itemsDe(lista);
+    const firmas = items.reduce((s, it) => s + (it.acta.asistentes || []).length, 0);
+    const personas = new Set(items.flatMap(it => (it.acta.asistentes || []).map(clavePersonaCap))).size;
 
     contenedor.innerHTML = `
       <div class="venc cap">
@@ -45,6 +55,7 @@ export async function renderizarCapacitacionesPlan(contenedor) {
             <select class="venc__input" id="cap-anio">${anios.map(a => `<option ${a === anio ? 'selected' : ''}>${a}</option>`).join('')}</select>
           </label>
           <div class="venc__btns">
+            <button class="venc__btn-sec" id="cap-personas" ${items.length ? '' : 'disabled'}>Por persona</button>
             <button class="venc__btn-sec" id="cap-imprimir" ${lista.length ? '' : 'disabled'}>Imprimir F-42</button>
             <button class="venc__btn-pri" id="cap-nuevo">+ Agregar capacitación</button>
           </div>
@@ -53,12 +64,12 @@ export async function renderizarCapacitacionesPlan(contenedor) {
         <div class="venc__seccion">
           <h3 class="venc__seccion-h">Programa de capacitación y entrenamiento ${anio}</h3>
           ${lista.length ? `
-          <p class="cap__resumen">${r.total} capacitaciones · <strong>${r.realizadas}</strong> realizadas</p>
+          <p class="cap__resumen">${r.total} capacitaciones · <strong>${r.realizadas}</strong> realizadas${items.length ? ` · ${items.length} actas firmadas · ${firmas} firmas de ${personas} personas · ${f1(horasDe(items.map(it => it.acta)))} h dictadas` : ''}</p>
           <div class="venc__tabla-wrap"><table class="venc__tabla cap__grilla">
             <thead><tr>
               <th>N°</th><th>Capacitación / entrenamiento</th><th>Dirigido a</th>
               ${MESES_CORTO.map(m => `<th class="cap__mes">${m}</th>`).join('')}
-              <th>Eficacia</th><th>Acta</th><th></th>
+              <th>Eficacia</th><th>Actas firmadas</th><th></th>
             </tr></thead>
             <tbody>${lista.map((f, i) => fila(f, i + 1)).join('')}</tbody>
           </table></div>
@@ -66,6 +77,7 @@ export async function renderizarCapacitacionesPlan(contenedor) {
             <span class="cap__celda cap__celda--plan">X</span> planificada
             <span class="cap__celda cap__celda--real"></span> realizada
             · Tocá un mes para cambiarlo: vacío → X → X en verde → verde → vacío. Se puede planificar en un mes y realizar en otro.
+            · En "Actas firmadas" se ve quiénes asistieron y la foto de cada acta; "+ Acta" carga una nueva.
           </p>`
           : `<p class="venc__vacio">No hay capacitaciones cargadas para ${anio}. Agregalas con "+ Agregar capacitación".</p>`}
         </div>
@@ -74,6 +86,7 @@ export async function renderizarCapacitacionesPlan(contenedor) {
     contenedor.querySelector('#cap-anio').addEventListener('change', ev => { anio = Number(ev.target.value); pintar(); });
     contenedor.querySelector('#cap-nuevo').addEventListener('click', () => abrirFormulario());
     contenedor.querySelector('#cap-imprimir').addEventListener('click', () => imprimirF42(lista));
+    contenedor.querySelector('#cap-personas').addEventListener('click', () => abrirPorPersona({ anio, items, plantel }));
 
     const porId = id => filas.find(f => String(f.id) === String(id));
     contenedor.querySelectorAll('[data-mes]').forEach(b => b.addEventListener('click', () =>
@@ -82,27 +95,54 @@ export async function renderizarCapacitacionesPlan(contenedor) {
       cambiar(porId(s.dataset.eficacia), { eficacia: s.value || null }, 'Eficacia guardada.')));
     contenedor.querySelectorAll('[data-editar]').forEach(b => b.addEventListener('click', () => abrirFormulario(porId(b.dataset.editar))));
     contenedor.querySelectorAll('[data-borrar]').forEach(b => b.addEventListener('click', () => borrar(porId(b.dataset.borrar))));
-    contenedor.querySelectorAll('[data-ver]').forEach(a => a.addEventListener('click', ev => {
-      ev.preventDefault();
-      abrirActa(a.dataset.ver).catch(e => aviso(e.message, 'error'));
-    }));
-    contenedor.querySelectorAll('[data-quitar]').forEach(b => b.addEventListener('click', async () => {
-      const f = porId(b.dataset.id);
-      if (!confirm('¿Quitar esta acta adjunta?')) return;
-      try { reemplazar(await quitarActa(f, b.dataset.quitar)); aviso('Acta quitada.', 'ok'); }
-      catch (e) { aviso(e.message, 'error'); }
-    }));
-    contenedor.querySelectorAll('[data-adjuntar]').forEach(inp => inp.addEventListener('change', async () => {
-      const archivo = inp.files?.[0];
-      if (!archivo) return;
-      aviso('Subiendo el acta…');
-      try { reemplazar(await adjuntarActa(porId(inp.dataset.adjuntar), archivo)); aviso('Acta adjuntada.', 'ok'); }
-      catch (e) { aviso(e.message, 'error'); }
-    }));
+    contenedor.querySelectorAll('[data-ver-actas]').forEach(b => b.addEventListener('click', () => verActas(porId(b.dataset.verActas))));
+    contenedor.querySelectorAll('[data-nueva-acta]').forEach(b => b.addEventListener('click', () => cargarActa(porId(b.dataset.nuevaActa))));
+  }
+
+  function verActas(f) {
+    const items = itemsDe([f]);
+    const firmas = items.reduce((s, it) => s + (it.acta.asistentes || []).length, 0);
+    abrirVisorActas(items, {
+      titulo: f.titulo,
+      subtitulo: `${items.length} acta${items.length === 1 ? '' : 's'} · ${firmas} firma${firmas === 1 ? '' : 's'} · ${f1(horasDe(items.map(it => it.acta)))} h dictadas`,
+      onEditar: it => cargarActa(it.fila, it.i),
+      onBorrar: it => borrarActa(it.fila, it.i),
+    });
+  }
+
+  // Alta (i sin definir) o edición del acta i de la fila. El mes del acta queda realizado.
+  function cargarActa(f, i) {
+    const actas = actasDe(f);
+    abrirFormularioActa({
+      fila: f, acta: i === undefined ? null : actas[i], plantel,
+      guardar: async acta => {
+        const nuevas = [...actas];
+        if (i === undefined) nuevas.push(acta); else nuevas[i] = acta;
+        nuevas.sort((x, y) => String(x.fecha || '').localeCompare(String(y.fecha || '')));
+        const cambios = { actas: nuevas };
+        const mes = Number(acta.fecha.slice(5, 7));
+        if (Number(acta.fecha.slice(0, 4)) === f.anio && !(f.meses_real || []).includes(mes)) {
+          cambios.meses_real = [...(f.meses_real || []), mes].sort((x, y) => x - y);
+        }
+        reemplazar(await guardarPlan({ id: f.id, ...cambios }));
+        aviso(i === undefined ? 'Acta cargada.' : 'Acta actualizada.', 'ok');
+      },
+    });
+  }
+
+  async function borrarActa(f, i) {
+    const actas = actasDe(f), a = actas[i];
+    if (!confirm(`¿Borrar el acta del ${fmtFechaCap(a.fecha)} de "${f.titulo}"?\n\nTambién se borran sus fotos. El mes en verde no se toca.`)) return;
+    try {
+      reemplazar(await guardarActasFila(f, actas.filter((_, k) => k !== i)));
+      (a.imagenes || []).forEach(im => borrarArchivoActa(im.ruta).catch(() => {}));
+      aviso('Acta borrada.', 'ok');
+    } catch (e) { aviso(`No se pudo borrar: ${e.message}`, 'error'); }
   }
 
   function fila(f, n) {
-    const actas = f.actas || [];
+    const actas = actasDe(f);
+    const firmas = actas.reduce((s, a) => s + (a.asistentes || []).length, 0);
     return `<tr>
       <td class="venc__td-muted">${n}</td>
       <td class="cap__titulo"><div class="venc__td-bold">${esc(f.titulo)}</div>${f.objetivo ? `<div class="venc__ayuda">${esc(f.objetivo)}</div>` : ''}</td>
@@ -118,8 +158,8 @@ export async function renderizarCapacitacionesPlan(contenedor) {
         <option value="no_efectiva" ${f.eficacia === 'no_efectiva' ? 'selected' : ''}>No efectiva</option>
       </select></td>
       <td class="cap__actas">
-        ${actas.map((a, i) => `<span class="cap__acta"><a href="#" data-ver="${esc(a.ruta)}" title="${esc(a.nombre)}">Ver${actas.length > 1 ? ` ${i + 1}` : ''}</a><button type="button" class="cap__x" data-id="${f.id}" data-quitar="${esc(a.ruta)}" aria-label="Quitar acta ${esc(a.nombre)}" title="Quitar">×</button></span>`).join('')}
-        <label class="cap__adjuntar" title="Adjuntar el acta escaneada (PDF o foto)">${actas.length ? '+' : 'Adjuntar'}<input type="file" accept="application/pdf,image/*" data-adjuntar="${f.id}" hidden></label>
+        ${actas.length ? `<button type="button" class="cap__ver-actas" data-ver-actas="${f.id}" title="Ver las actas: quiénes asistieron y la foto escaneada">${actas.length} acta${actas.length === 1 ? '' : 's'}${firmas ? ` · ${firmas} firma${firmas === 1 ? '' : 's'}` : ''}</button>` : ''}
+        <button type="button" class="cap__adjuntar" data-nueva-acta="${f.id}" title="Cargar un acta firmada de esta capacitación">+ Acta</button>
       </td>
       <td class="venc__td-acc cap__acc">
         <button class="venc__btn-icon" data-editar="${f.id}" title="Editar" aria-label="Editar ${esc(f.titulo)}"><svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4z"/></svg></button>
@@ -140,7 +180,8 @@ export async function renderizarCapacitacionesPlan(contenedor) {
   }
 
   async function borrar(f) {
-    if (!confirm(`¿Borrar "${f.titulo}" del plan ${anio}?${(f.actas || []).length ? '\n\nTambién se borran sus actas adjuntas.' : ''}`)) return;
+    const n = actasDe(f).length;
+    if (!confirm(`¿Borrar "${f.titulo}" del plan ${anio}?${n ? `\n\nTambién se borran sus ${n} actas firmadas y sus fotos.` : ''}`)) return;
     try { await borrarPlan(f); filas = filas.filter(x => x.id !== f.id); pintar(); aviso('Capacitación borrada.', 'ok'); }
     catch (e) { aviso(`No se pudo borrar: ${e.message}`, 'error'); }
   }

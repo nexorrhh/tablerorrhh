@@ -15,6 +15,26 @@ export const aprobadorActualizaciones = 'Angulo, Valentin Eduardo';
 
 export const actualizaciones = [
   {
+    version: '1.23',
+    fecha: '2026-12-29',
+    titulo: 'Capacitaciones: el plan anual con sus actas firmadas',
+    cambios: [
+      { modulo: 'Capacitaciones', texto: 'El Plan anual ahora tiene en cada capacitación sus actas firmadas: tocando el botón verde de la columna "Actas firmadas" se ve cada acta con la fecha, quién la dictó, la duración, la evaluación de la eficacia, quiénes firmaron y la foto del acta escaneada (se puede abrir en tamaño completo).' },
+      { modulo: 'Capacitaciones', texto: 'Están cargadas las 48 actas de 2026 que relevó RRHH (41 de Higiene y Seguridad y 7 de ISO). Con ellas quedaron realizadas las capacitaciones de Higiene y Seguridad de abril a noviembre, Bienes de propiedad del cliente (febrero) y Solicitud de materiales (marzo), con la eficacia de Higiene y Seguridad en "Efectiva" (evaluación oral aprobada). Las capacitaciones que se dieron fuera del plan se agregaron al final, sin X y con el mes en verde: las 9 del relevamiento y la de Gestión de Compras y Tecnología (agosto).' },
+      { modulo: 'Capacitaciones', texto: '"+ Acta" en cada fila carga una nueva: fecha, asistentes buscándolos en el plantel (o externos), eficacia y fotos. El mes del acta queda en verde solo.' },
+      { modulo: 'Capacitaciones', texto: 'Botón "Por persona": cuántas capacitaciones y horas tiene cada uno en el año y, al tocarlo, sus actas con las fotos. Se puede sumar al plantel activo que no tiene ninguna.' },
+    ],
+  },
+  {
+    version: '1.22',
+    fecha: '2026-12-29',
+    titulo: 'Ficha individual: vacaciones y vacaciones trabajadas otra vez visibles',
+    cambios: [
+      { modulo: 'Horas y Presentismo', texto: 'Con el formato nuevo de Tango, los días completos de vacaciones ya no traen horas y no aparecían en el detalle diario de la ficha individual ni en Por persona. Ahora se muestran en turquesa como "Vacaciones", tomándolos de la ausencia que sí manda Tango y, para los quincenales a los que Tango no les manda nada ese día, de la planificación del módulo Vacaciones.' },
+      { modulo: 'Horas y Presentismo', texto: 'Tango tampoco separa ya las vacaciones trabajadas en otro tipo de hora: ahora se reconocen por el concepto VACACION del parte en un día que la persona trabajó completo, y se muestran como "VT Vacaciones trabajadas". Para verlas en meses ya cargados hay que volver a subir el archivo de Tango de ese mes.' },
+    ],
+  },
+  {
     version: '1.21',
     fecha: '2026-12-29',
     titulo: 'Horas por OT: horas sin OT esperadas y a revisar',

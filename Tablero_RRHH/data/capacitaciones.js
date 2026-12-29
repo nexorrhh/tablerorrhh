@@ -2,7 +2,7 @@
 // proyecto del Tablero (ver sql/capacitaciones.sql). Una fila = una capacitación del plan, igual
 // que en la planilla: meses_plan = las X, meses_real = los meses en verde.
 
-import { sbTraerTodo, sbPost, sbPatch, sbDelete } from './supabase-rest.js';
+import { sbTraerTodo, sbTraerTodoCache, sbPost, sbPatch, sbDelete } from './supabase-rest.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './fuentes.js';
 
 const CARPETA_ACTAS = 'capacitaciones-actas';
@@ -24,32 +24,26 @@ export async function guardarPlan(fila) {
 }
 
 export async function borrarPlan(fila) {
-  await Promise.all((fila.actas || []).map(a => borrarArchivo(a.ruta).catch(() => {})));
+  const rutas = actasDe(fila).flatMap(a => (a.imagenes || []).map(i => i.ruta));
+  await Promise.all(rutas.map(r => borrarArchivo(r).catch(() => {})));
   await sbDelete(`iso_cap_plan?id=eq.${fila.id}`);
 }
 
-// ── Actas escaneadas (carpeta privada de Storage) ───────────────────────────
-export async function adjuntarActa(fila, archivo) {
-  const ext = (archivo.name.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const ruta = `plan-${fila.id}-${Date.now()}.${ext}`;
-  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${CARPETA_ACTAS}/${ruta}`, {
-    method: 'POST',
-    headers: { ...HDR, 'Content-Type': archivo.type || 'application/octet-stream', 'x-upsert': 'true' },
-    body: archivo,
-  });
-  if (!r.ok) throw new Error(`No se pudo subir el archivo (${r.status}): ${(await r.text()).slice(0, 200)}`);
-  const actas = [...(fila.actas || []), { ruta, nombre: archivo.name }];
-  return guardarPlan({ id: fila.id, actas });
-}
-
-export async function quitarActa(fila, ruta) {
-  await borrarArchivo(ruta);
-  return guardarPlan({ id: fila.id, actas: (fila.actas || []).filter(a => a.ruta !== ruta) });
-}
-
+// ── Archivos de las actas (carpeta privada de Storage) ──────────────────────
 async function borrarArchivo(ruta) {
   const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${CARPETA_ACTAS}/${ruta}`, { method: 'DELETE', headers: HDR });
   if (!r.ok && r.status !== 404) throw new Error(`No se pudo borrar el archivo (${r.status}).`);
+}
+
+// La carpeta es privada: se baja con la clave. Para mostrar una foto adentro de la página.
+const urlsArchivo = new Map();
+export async function urlArchivo(ruta) {
+  if (urlsArchivo.has(ruta)) return urlsArchivo.get(ruta);
+  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${CARPETA_ACTAS}/${ruta}`, { headers: HDR });
+  if (!r.ok) throw new Error(`No se pudo abrir el archivo (${r.status}).`);
+  const url = URL.createObjectURL(await r.blob());
+  urlsArchivo.set(ruta, url);
+  return url;
 }
 
 // La carpeta es privada: se baja con la clave y se abre en una pestaña nueva.
@@ -84,3 +78,43 @@ export function siguienteEstadoMes(fila, mes) {
 export function resumenAnio(filas) {
   return { total: filas.length, realizadas: filas.filter(f => (f.meses_real || []).length).length };
 }
+
+// ── Actas de capacitación (F-37) dentro de cada fila del plan ──────────────
+// `actas` de iso_cap_plan es una lista de actas firmadas:
+//   { fecha, titulo, minutos, instructor, objetivo, eficacia_forma, eficacia_resultado,
+//     curso_resultado, eficacia_responsable, observaciones,
+//     asistentes: [{ legajo, empresa, nombre, puesto }],   (sin legajo = externo)
+//     imagenes:   [{ ruta, nombre }] }                     (fotos o PDF en la carpeta privada)
+// Las filas viejas tenían solo { ruta, nombre } (un archivo adjunto): se leen como un acta sin datos.
+export function actasDe(fila) {
+  return (fila?.actas || []).map(a => (a && a.imagenes ? a : { imagenes: a?.ruta ? [{ ruta: a.ruta, nombre: a.nombre }] : [], asistentes: [] }));
+}
+
+export function guardarActasFila(fila, actas) {
+  return guardarPlan({ id: fila.id, actas });
+}
+
+// Plantel para elegir asistentes (activos e inactivos: un acta vieja puede tener gente que ya no está).
+export function obtenerPlantelCap() {
+  return sbTraerTodoCache('empleados?select=legajo,empresa,apellido_y_nombre,desc_puesto,activo&order=apellido_y_nombre.asc');
+}
+
+// Sube una foto o PDF del acta y devuelve { ruta, nombre } para guardarlo en `imagenes`.
+export async function subirArchivoActa(archivo) {
+  const ext = (archivo.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const ruta = `actas/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${CARPETA_ACTAS}/${ruta}`, {
+    method: 'POST',
+    headers: { ...HDR, 'Content-Type': archivo.type || 'application/octet-stream', 'x-upsert': 'true' },
+    body: archivo,
+  });
+  if (!r.ok) throw new Error(`No se pudo subir "${archivo.name}" (${r.status}).`);
+  return { ruta, nombre: archivo.name };
+}
+
+export const borrarArchivoActa = borrarArchivo;
+
+// Clave de una persona en las actas: legajo+empresa si es del plantel, si no el nombre escrito.
+export const clavePersonaCap = a => (a.legajo ? `${a.legajo}|${a.empresa}` : `x|${(a.nombre || '').trim().toLowerCase()}`);
+
+export const horasActa = a => (Number(a.minutos) || 0) / 60;
