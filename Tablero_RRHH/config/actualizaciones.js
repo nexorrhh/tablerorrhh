@@ -15,6 +15,16 @@ export const aprobadorActualizaciones = 'Angulo, Valentin Eduardo';
 
 export const actualizaciones = [
   {
+    version: '1.21',
+    fecha: '2026-12-29',
+    titulo: 'Horas por OT: horas sin OT esperadas y a revisar',
+    cambios: [
+      { modulo: 'Horas y Presentismo', texto: 'Horas por OT tiene una vista nueva, "Horas sin OT", que separa las horas sin OT de los quincenales en esperadas (Mantenimiento, Camión y Pañol, que por su tarea no cargan OT) y a revisar (el resto de los puestos). Para cada mes muestra cuántas son, y las que hay que revisar se abren por puesto, por tarea y por persona. La lista de puestos que no cargan OT es la misma del Panel de Producción y se edita desde ahí.' },
+      { modulo: 'Horas y Presentismo', texto: 'La misma vista proyecta el mínimo de horas sin OT de este mes y los dos siguientes para Mantenimiento, Camión y Pañol, con la jornada y el ausentismo de la Proyección de horas, al lado de lo real de los últimos tres meses.' },
+      { modulo: 'Horas y Presentismo', texto: 'Chequeo del día: ahora solo queda fuera Gerencia. RRHH, Ingeniería, Seguridad e Higiene y los responsables de Producción y de RRHH entran en el chequeo como el resto. Debajo de los totales se aclara sobre cuántas personas se arma el chequeo y a quiénes no se cuenta.' },
+    ],
+  },
+  {
     version: '1.20',
     fecha: '2026-12-29',
     titulo: 'Permisos autorizados: más filtros',
