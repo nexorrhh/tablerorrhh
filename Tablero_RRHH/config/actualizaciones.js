@@ -15,6 +15,14 @@ export const aprobadorActualizaciones = 'Angulo, Valentin Eduardo';
 
 export const actualizaciones = [
   {
+    version: '1.19',
+    fecha: '2026-12-29',
+    titulo: 'Permisos: se ve lo que escribió el empleado',
+    cambios: [
+      { modulo: 'Permisos y solicitudes', texto: 'En Autorizados, la columna Observación muestra lo que escribió el empleado al pedir el permiso y, debajo, la observación de quien lo autorizó.' },
+    ],
+  },
+  {
     version: '1.17',
     fecha: '2026-12-28',
     titulo: 'Desempeño solo de seguimiento y chequeo del día con registro',

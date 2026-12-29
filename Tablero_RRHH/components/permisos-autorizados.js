@@ -75,6 +75,16 @@ function observacion(p) {
   return p.observacion_rrhh ? `Cargada por RRHH — ${p.observacion_rrhh}` : 'Cargada por RRHH';
 }
 
+// Lo que escribió el empleado al pedir el permiso. Nexo lo manda como `motivo` solo desde que
+// get_estadisticas_permisos lo incluye en el select: si no viene, queda la observación de RRHH sola.
+function motivoEmpleado(p) { return (p.motivo || '').trim(); }
+
+function celdaObservacion(p) {
+  const motivo = motivoEmpleado(p), obs = observacion(p);
+  if (!motivo) return e(obs) || '—';
+  return `<span class="sol__area">Empleado:</span> ${e(motivo)}${obs ? `<br><span class="sol__area">${e(obs)}</span>` : ''}`;
+}
+
 function badgeEstado(s) {
   const cfg = ESTADO_CFG[s] || { cls: '', txt: e(s) };
   return `<span class="sol__badge ${cfg.cls}">${cfg.txt}</span>`;
@@ -113,7 +123,7 @@ export async function renderizarPermisosAutorizados(contenedor) {
       case 'fecha':      return fila.fecha || '';
       case 'estado':     return fila.estado || '';
       case 'decidido':   return fila.aprobado_at || '';
-      case 'observacion': return observacion(fila);
+      case 'observacion': return `${motivoEmpleado(fila)} ${observacion(fila)}`.trim();
       default:            return null;
     }
   }
@@ -141,7 +151,7 @@ export async function renderizarPermisosAutorizados(contenedor) {
         <td class="sol__td-fecha">${fmtFecha(p.fecha)}</td>
         <td>${badgeEstado(p.estado)}</td>
         <td class="sol__td-fecha">${fmtTimestamp(p.aprobado_at)}</td>
-        <td>${e(observacion(p)) || '—'}</td>
+        <td>${celdaObservacion(p)}</td>
       </tr>`).join('');
   }
 
