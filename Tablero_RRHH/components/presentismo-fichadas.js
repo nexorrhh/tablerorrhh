@@ -346,6 +346,16 @@ export async function renderizarPresentismoFichadas(contenedor) {
       ${t.alertas ? item(t.alertas, 'para revisar', 'fich__tot--mal') : ''}`;
   }
 
+  // Aclara sobre cuántas personas se arma el chequeo y a quién no se cuenta (la lista de exentos
+  // de fichar, hoy Gerencia; se edita en Parametrización).
+  function htmlNotaPlantel() {
+    const motivos = [...new Set(exentos.map(e => e.motivo).filter(Boolean))].join(', ');
+    const fuera = exentos.length
+      ? ` No se cuentan ${exentos.length} persona${exentos.length !== 1 ? 's' : ''} que no fichan${motivos ? ` (${eP(motivos)})` : ''}: ${exentos.map(e => eP(e.nombre)).join(' · ')}.`
+      : '';
+    return `<p class="fich__nota-plantel">Chequeo sobre ${personasDelDia.length} personas activas.${fuera}</p>`;
+  }
+
   // El chequeo se guarda completo o no se guarda: un día con gente sin marcar no sirve para el
   // informe de ausentismo (no se sabe si faltó o vino).
   function pendientesDeMarcar() {
@@ -400,6 +410,7 @@ export async function renderizarPresentismoFichadas(contenedor) {
       </div>
 
       <div class="fich__totales" id="fich-totales">${htmlTotales()}</div>
+      ${htmlNotaPlantel()}
       <div class="fich__guardar-bar">
         <button type="button" class="pres__btn-ir-carga" id="fich-guardar" ${sePuedeGuardar ? '' : 'disabled'}>Guardar chequeo del día</button>
         <span id="fich-guardado" class="fich__guardado">${avisoGuardado}</span>

@@ -5,6 +5,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../data/fuentes.js';
 import { obtenerClasificacionPuestos, tipoPuesto } from '../data/clasificacion-puestos.js';
 import { sbGet, sbRpc, sbTraerTodo, sbTraerTodoCache, invalidarCache } from '../data/supabase-rest.js';
+import { renderizarHorasSinOT } from './horas-sin-ot.js';
 
 const HDR    = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` };
 const HDR_JSON = { ...HDR, 'Content-Type': 'application/json', Prefer: 'return=minimal' };
@@ -240,6 +241,7 @@ export async function renderizarHorasOT(contenedor) {
     return;
   }
 
+  let modo = 'ot'; // 'ot' = desglose por OT; 'sinot' = horas sin OT esperadas / a revisar
   let periodoActivo = null;
   let vistaOT       = null; // null = nivel "por OT"; string = nivel "por tarea" dentro de esa OT (o SIN_OT)
   let vistaTarea    = null; // null = sin entrar a una tarea; string = nivel "por persona" dentro de esa tarea
@@ -314,11 +316,25 @@ export async function renderizarHorasOT(contenedor) {
     const otsActivas    = new Set(filas.filter(f => f.ot != null).map(f => f.ot)).size;
 
     contenedor.innerHTML = `
-      <div class="pres__personas-wrap">
-        ${informeHtml(pers, totalGeneral, conOTGeneral, sinOTGeneral, otsActivas)}
+      <div class="pres-ficha__modo-switch" role="tablist" aria-label="Elegir vista">
+        <button class="pres-ficha__modo-btn ${modo === 'ot' ? 'pres-ficha__modo-btn--activo' : ''}" data-hot-modo="ot" type="button" role="tab" aria-selected="${modo === 'ot'}">Desglose por OT</button>
+        <button class="pres-ficha__modo-btn ${modo === 'sinot' ? 'pres-ficha__modo-btn--activo' : ''}" data-hot-modo="sinot" type="button" role="tab" aria-selected="${modo === 'sinot'}">Horas sin OT</button>
+      </div>
+      <div class="pres__personas-wrap" id="hot-vista">
+        ${modo === 'ot' ? informeHtml(pers, totalGeneral, conOTGeneral, sinOTGeneral, otsActivas) : ''}
       </div>
     `;
+    contenedor.querySelectorAll('[data-hot-modo]').forEach(btn => btn.addEventListener('click', () => {
+      if (btn.dataset.hotModo === modo) return;
+      modo = btn.dataset.hotModo;
+      render();
+    }));
 
+    if (modo === 'sinot') {
+      if (chartActivo) { chartActivo.destroy(); chartActivo = null; }
+      renderizarHorasSinOT(contenedor.querySelector('#hot-vista'), filas);
+      return;
+    }
     wireInforme(pers);
     dibujarGrafico(pers);
   }
